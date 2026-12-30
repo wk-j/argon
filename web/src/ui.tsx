@@ -12,6 +12,7 @@ const icons: Record<string, string> = {
   search: "M10.5 10.5L14 14M7 2.5a4.5 4.5 0 1 0 .01 0",
   pin: "M8 14v-4M4 10h8l-1.5-3V3h-5v4z",
   chevron: "M6 4l4 4-4 4",
+  copy: "M6 6h7.5v7.5H6zM3 10V2.5h7.5",
 };
 
 export function Icon({ name, size = 14 }: { name: string; size?: number }) {
@@ -67,7 +68,7 @@ export function Link({ to, ...rest }: { to: string } & AnchorHTMLAttributes<HTML
   );
 }
 
-export function CopyButton({ text, children }: { text: string; children: ReactNode }) {
+export function CopyButton({ text, title, children }: { text: string; title?: string; children: ReactNode }) {
   const [state, setState] = useState<"" | "Copied" | "Could not copy">("");
   useEffect(() => {
     if (!state) return;
@@ -77,6 +78,7 @@ export function CopyButton({ text, children }: { text: string; children: ReactNo
   return (
     <button
       type="button"
+      title={title}
       onClick={() =>
         navigator.clipboard.writeText(text).then(
           () => setState("Copied"),
@@ -106,6 +108,7 @@ export function Safe({ text }: { text: string }) {
   );
 }
 
+/** A result is told only when the check does not already say it: "status == 200" needs no "expected 200, actual 200". */
 export function Checks({ checks }: { checks: Check[] }) {
   return (
     <ul className="checks">
@@ -127,18 +130,22 @@ export function Checks({ checks }: { checks: Check[] }) {
           <li key={i} className={`check ${tone}`}>
             <Icon name={tone} />
             <code>{c.kind === "capture" ? `capture ${c.expression}` : c.expression}</code>
-            <span>
-              expected{" "}
-              <code>
-                <Safe text={c.expected} />
-              </code>
-            </span>
-            <span>
-              actual{" "}
-              <code className="actual">
-                <Safe text={c.actual} />
-              </code>
-            </span>
+            {!c.passed && !c.expression.includes(c.expected) && (
+              <span>
+                expected{" "}
+                <code>
+                  <Safe text={c.expected} />
+                </code>
+              </span>
+            )}
+            {!(c.passed && c.expression.includes(c.actual)) && (
+              <span>
+                got{" "}
+                <code className="actual">
+                  <Safe text={c.actual} />
+                </code>
+              </span>
+            )}
           </li>
         );
       })}
@@ -158,10 +165,10 @@ export function HeaderList({ headers }: { headers: Headers }) {
   );
 }
 
-export function BodyText({ body, empty }: { body: Body; empty: string }) {
+export function BodyText({ body, empty }: { body: Body; empty?: string }) {
   const [full, setFull] = useState<{ hash: string; text: string }>();
   const [error, setError] = useState("");
-  if (!body.hash) return <p className="empty-body">{empty}</p>;
+  if (!body.hash) return empty && <p className="empty-body">{empty}</p>;
   const showFull = full?.hash === body.hash;
   return (
     <>
@@ -229,7 +236,7 @@ export function SearchBox({ value, onChange }: { value: string; onChange: (value
       <input
         ref={input}
         type="search"
-        placeholder="Search path, reason or body"
+        placeholder="Search"
         aria-label="Search path, reason or body"
         value={text}
         onChange={(event) => setText(event.target.value)}

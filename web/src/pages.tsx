@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type Comparison, type Detail, type Endpoint, type Exchange, type Info, type Line, request, type Session, type Tally, type Try } from "./api";
-import { type Counts, Endpoints, nameOf, problems, sum } from "./endpoints";
-import { ago, bytes, count, dateTime, duration, forAgent, listForAgent, plural, projectPath, result, summary, tally, target, tones } from "./format";
+import { type Check, type Comparison, type Detail, type Endpoint, type Exchange, type Info, type Line, request, type Session, type Tally, type Try } from "./api";
+import { Endpoints, inWords, nameOf, problems } from "./endpoints";
+import { ago, bytes, count, dateTime, duration, forAgent, listForAgent, notable, plural, projectPath, result, tally, target, tones } from "./format";
 import { navigate, useApi, useNow, useSearch } from "./hooks";
 import { BodyText, Checks, CopyButton, HeaderList, Icon, Link, Loading, Mark, Notice, Pill, ResultPill, Safe } from "./ui";
 
@@ -17,33 +17,27 @@ interface SessionsProps {
 
 export function Sessions({ project, all, listed, current }: SessionsProps) {
   const now = useNow(30_000);
-  const whole = summary(tally(all));
+  const list = useRef<HTMLUListElement>(null);
+  // The chosen row is the title of the page, so it must be in view when the page opens.
+  useEffect(() => list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }), [current]);
+  const row = (key: number | "all", to: string, title: string, counts: Tally & { last_at: number }, pinned = false) => {
+    const note = notable(counts);
+    return (
+      <li key={key}>
+        <Link to={to} className="row" aria-current={key === current ? "page" : undefined} title={inWords(title, counts)}>
+          <span className="row-title">
+            {pinned && <Icon name="pin" size={12} />}
+            {title}
+          </span>
+          <span className={`row-side ${note?.tone ?? ""}`}>{note?.text ?? ago(counts.last_at, now)}</span>
+        </Link>
+      </li>
+    );
+  };
   return (
-    <ul>
-      {all[0] && (
-        <li>
-          <Link to={projectPath(project)} className="row" aria-current={current === "all" ? "page" : undefined}>
-            <span className="row-title">All sessions</span>
-            <span className="row-side">{ago(all[0].last_at, now)}</span>
-            <span className={`row-sub ${whole.tone ?? ""}`}>{whole.text}</span>
-          </Link>
-        </li>
-      )}
-      {listed.map((s) => {
-        const { text, tone } = summary(s);
-        return (
-          <li key={s.id}>
-            <Link to={`/session/${s.id}`} className="row" aria-current={s.id === current ? "page" : undefined}>
-              <span className="row-title">
-                {s.pinned && <Icon name="pin" size={12} />}
-                {s.title}
-              </span>
-              <span className="row-side">{ago(s.last_at, now)}</span>
-              <span className={`row-sub ${tone ?? ""}`}>{text}</span>
-            </Link>
-          </li>
-        );
-      })}
+    <ul ref={list}>
+      {all.length > 1 && row("all", projectPath(project), "All sessions", { ...tally(all), last_at: all[0]!.last_at })}
+      {listed.map((s) => row(s.id, `/session/${s.id}`, s.title, s, s.pinned))}
     </ul>
   );
 }
@@ -61,32 +55,23 @@ export function Projects({ sessions, query }: { sessions?: Session[]; query: str
   if (projects.size === 0) return <Notice title={`Nothing matches “${query}”`} />;
   return (
     <nav className="projects" aria-label="Projects">
-      <header className="list-head">
-        <h2>Projects</h2>
-        {query && <span>{count(projects.size)} with a match</span>}
+      <header className="project-row titles">
+        <h1>Projects</h1>
+        <span aria-hidden="true">Requests</span>
+        <span aria-hidden="true">{sessions.some((s) => s.failed) && "Failed"}</span>
+        <span aria-hidden="true">Last used</span>
       </header>
-      <div className="project-row titles" aria-hidden="true">
-        <span>Project</span>
-        <span>Sessions</span>
-        <span>Requests</span>
-        <span>Failed</span>
-        <span>Last used</span>
-      </div>
       <ul>
         {[...projects].map(([name, list]) => {
-          const all = tally(list);
+          const all = { ...tally(list), last_at: list[0]!.last_at };
+          const words = inWords(`${name}, ${plural(list.length, "session")}`, all);
           return (
             <li key={name}>
-              <Link
-                to={projectPath(name)}
-                className="project-row"
-                aria-label={`${name}, ${plural(list.length, "session")}, ${plural(all.total, "request")}, ${count(all.failed)} failed`}
-              >
+              <Link to={projectPath(name)} className="project-row" aria-label={words} title={words}>
                 <strong>{name}</strong>
-                <span>{count(list.length)}</span>
                 <span>{count(all.total)}</span>
-                {all.failed ? <strong className="fail">{count(all.failed)}</strong> : <span>–</span>}
-                <span>{ago(list[0]!.last_at, now)}</span>
+                <strong className="fail">{all.failed > 0 && count(all.failed)}</strong>
+                <span>{ago(all.last_at, now)}</span>
               </Link>
             </li>
           );
@@ -146,40 +131,9 @@ function Failure({ error }: { error: Error }) {
 const pageSize = 100;
 const maxShown = 10_000; // the server gives no more
 
-const outcomes = [["passed", "passed"], ["failed", "failed"], ["no_response", "no response"], ["blocked", "blocked"]] as const;
-
-const Results = ({ of }: { of: Tally }) =>
-  outcomes.map(
-    ([key, label]) =>
-      of[key] > 0 && (
-        <span key={key} className="stat">
-          <strong className={tones[key]}>{count(of[key])}</strong> {label}
-        </span>
-      ),
-  );
-
-/** One project: what all its sessions sent requests to. */
+/** One project: what all its sessions sent requests to. The list of sessions names it, so it has no head. */
 export function ProjectPage({ project, sessions, query }: { project: string; sessions: Session[]; query: string }) {
-  const all = tally(sessions);
-  const envs = [...new Set(sessions.flatMap((s) => s.envs))].sort();
-  return (
-    <div className="session">
-      <header className="page-head">
-        <div>
-          <h1>{project}</h1>
-          <p>
-            {[envs.join(", "), plural(sessions.length, "session"), plural(all.total, "request"), `last used ${dateTime(sessions[0]!.last_at)}`]
-              .filter(Boolean)
-              .join("  ·  ")}
-          </p>
-        </div>
-        <div className="actions">
-          <Results of={all} />
-        </div>
-      </header>
-      <Breakdown project={project} envs={envs} query={query} />
-    </div>
-  );
+  return <Breakdown project={project} envs={[...new Set(sessions.flatMap((s) => s.envs))]} query={query} />;
 }
 
 export function SessionPage({ session, query }: { session: Session; query: string }) {
@@ -201,15 +155,13 @@ export function SessionPage({ session, query }: { session: Session; query: strin
               session.agent,
               session.machine,
               session.envs.join(", "),
-              `started ${dateTime(session.started_at)}`,
-              `${plural(session.total, "request")} in ${duration(session.last_at - session.started_at)}`,
+              `${dateTime(session.started_at)}${session.total > 1 ? `, for ${duration(session.last_at - session.started_at)}` : ""}`,
             ]
               .filter(Boolean)
               .join("  ·  ")}
           </p>
         </div>
         <div className="actions">
-          <Results of={session} />
           <button
             type="button"
             aria-pressed={session.pinned}
@@ -261,13 +213,13 @@ const scopeQuery = ({ project, session, query }: Scope): Record<string, string> 
 function Breakdown(scope: Scope) {
   const { data: endpoints, error } = useApi<Endpoint[]>(`/api/endpoints?${new URLSearchParams(scopeQuery(scope))}`);
   const name = useSearch().get("endpoint");
-  const picked = endpoints?.find((e) => nameOf(e) === name);
+  const picked = endpoints?.length === 1 ? endpoints[0] : endpoints?.find((e) => nameOf(e) === name);
   if (!endpoints) return error ? <Failure error={error} /> : <Loading />;
   if (endpoints.length === 0) return <Notice title={scope.query ? `Nothing here matches “${scope.query}”` : "No requests here"} />;
   return (
     <div className="by-endpoint" data-picked={picked ? "" : undefined}>
       <Endpoints list={endpoints} picked={picked} searching={scope.query !== ""} />
-      <Requests key={picked && nameOf(picked)} scope={scope} endpoint={picked} counts={picked ?? sum(endpoints)} among={endpoints.length} />
+      <Requests key={picked && nameOf(picked)} scope={scope} endpoint={picked} counts={picked ?? tally(endpoints)} among={endpoints.length} />
     </div>
   );
 }
@@ -276,7 +228,7 @@ interface RequestsProps {
   scope: Scope;
   /** The endpoint they went to, or undefined for all of them. */
   endpoint?: Endpoint;
-  counts: Counts;
+  counts: Tally;
   /** How many endpoints there are. */
   among: number;
 }
@@ -307,50 +259,45 @@ function Requests({ scope, endpoint, counts, among }: RequestsProps) {
   const to = (key: string) => `?${new URLSearchParams({ ...(endpoint && { endpoint: nameOf(endpoint) }), result: key })}`;
   return (
     <section className="opened">
-      <header className="picked-head">
-        {endpoint && (
-          <Link to={location.pathname} className="back">
-            All {among} endpoints
-          </Link>
-        )}
-        <div>
+      {endpoint && (
+        // Beside the list, the chosen row says this.
+        <header className="alone-head">
+          {among > 1 && <Link to={location.pathname}>All {among} endpoints</Link>}
           <h2>
-            {endpoint ? (
-              <code>
-                {endpoint.method} <Safe text={endpoint.route} />
-              </code>
-            ) : (
-              "Every endpoint"
-            )}
+            <code>
+              {endpoint.method} <Safe text={endpoint.route} />
+            </code>
           </h2>
-          <CopyButton text={listForAgent({ project: scope.project, session: scope.session?.title, endpoint, failed: chosen === "failed" })}>
-            Copy for agent
+        </header>
+      )}
+      {problems.some(([key]) => counts[key]) && (
+        <div className="results">
+          {results.length > 1 && (
+            <div className="segments">
+              {[...results, ["all", "All"] as const].map(([key, label]) => (
+                <Link
+                  key={key}
+                  to={to(key)}
+                  className="button"
+                  aria-current={key === chosen ? "true" : undefined}
+                  onClickCapture={() => setPages(1)}
+                >
+                  {label} {count(key === "all" ? counts.total : counts[key])}
+                </Link>
+              ))}
+            </div>
+          )}
+          {!!endpoint?.last_failed_at && endpoint.passed_since > 0 && (
+            <span title={`Last failed ${dateTime(endpoint.last_failed_at)}`}>{count(endpoint.passed_since)} passed since</span>
+          )}
+          <CopyButton
+            text={listForAgent({ project: scope.project, session: scope.session?.title, endpoint, failed: chosen === "failed" })}
+            title="Copy for agent"
+          >
+            <Icon name="copy" />
           </CopyButton>
         </div>
-        <p>
-          {!endpoint
-            ? `${plural(counts.total, "request")} to ${plural(among, "endpoint")}`
-            : endpoint.last_failed_at
-              ? `Last failed ${dateTime(endpoint.last_failed_at)}, ${count(endpoint.passed_since)} passed since`
-              : `${plural(endpoint.total, "request")}, none failed`}
-        </p>
-        <div>
-          <div className="segments">
-            {[...results, ["all", "All"] as const].map(([key, label]) => (
-              <Link
-                key={key}
-                to={to(key)}
-                className="button"
-                aria-current={key === chosen ? "true" : undefined}
-                onClickCapture={() => setPages(1)}
-              >
-                {label} {count(key === "all" ? counts.total : counts[key])}
-              </Link>
-            ))}
-          </div>
-          <span>newest first</span>
-        </div>
-      </header>
+      )}
       {error && !list ? (
         <Failure error={error} />
       ) : !list ? (
@@ -358,13 +305,13 @@ function Requests({ scope, endpoint, counts, among }: RequestsProps) {
       ) : (
         <>
           <ol className="story">
-            {list.exchanges.map((e) => (
+            {list.exchanges.map((e, i) => (
               <Step
                 key={e.id}
                 exchange={e}
                 openAtFirst={e.id === list.first}
                 showEnv={scope.envs.length > 1}
-                showSession={!scope.session}
+                showSession={!scope.session && e.session_id !== list.exchanges[i - 1]?.session_id}
                 route={endpoint?.route}
               />
             ))}
@@ -372,7 +319,7 @@ function Requests({ scope, endpoint, counts, among }: RequestsProps) {
           {list.more &&
             (list.exchanges.length < maxShown ? (
               <More key={list.exchanges.length} onSeen={() => setPages(Math.ceil(list.exchanges.length / pageSize) + 1)}>
-                {count(list.exchanges.length)} shown. More load as you scroll.
+                Loading more…
               </More>
             ) : (
               <p className="more">The newest {count(maxShown)} are shown. Choose an endpoint or search to find older ones.</p>
@@ -410,6 +357,9 @@ function Elapsed({ since }: { since: number }) {
   return <>{duration(Math.max(0, useNow(1000) - since))}</>;
 }
 
+/** From this many milliseconds on, how long a request took is worth a word in the list. */
+const slow = 1000;
+
 interface StepProps {
   exchange: Exchange;
   openAtFirst: boolean;
@@ -422,7 +372,6 @@ interface StepProps {
 function Step({ exchange: e, openAtFirst, showEnv, showSession, route }: StepProps) {
   const [choice, setChoice] = useState<boolean>();
   const open = choice ?? openAtFirst;
-  const captured = e.checks.filter((c) => c.kind === "capture" && c.passed).map((c) => c.expression);
   return (
     <li className="step">
       <button type="button" className="step-head" aria-expanded={open} onClick={() => setChoice(!open)}>
@@ -436,13 +385,11 @@ function Step({ exchange: e, openAtFirst, showEnv, showSession, route }: StepPro
                 <Safe text={target(e.url)} />
               </code>
             )}
-            <span>#{e.id}</span>
             <time>{dateTime(e.created_at)}</time>
-            {e.outcome !== "blocked" && <span>{e.outcome === "sending" ? <Elapsed since={e.created_at} /> : duration(e.duration_ms)}</span>}
+            {e.outcome === "sending" ? <Elapsed since={e.created_at} /> : e.duration_ms >= slow && <span>{duration(e.duration_ms)}</span>}
             {showEnv && <span className="tag">{e.env}</span>}
             {e.redirect_from && <span>after redirect</span>}
             {e.replay_of && <span>repeats #{e.replay_of}</span>}
-            {captured.length > 0 && <span className="running">captured {captured.join(", ")}</span>}
             {showSession && <span>in {e.session}</span>}
           </span>
         </span>
@@ -450,6 +397,33 @@ function Step({ exchange: e, openAtFirst, showEnv, showSession, route }: StepPro
       </button>
       {open && <StepBody id={e.id} />}
     </li>
+  );
+}
+
+/** Failed checks in full, and the rest as a count that opens. */
+function CheckSummary({ checks }: { checks: Check[] }) {
+  const failed = checks.filter((c) => !c.passed);
+  const passed = checks.filter((c) => c.passed);
+  const captured = passed.filter((c) => c.kind === "capture").length;
+  const asserted = passed.length - captured;
+  return (
+    <>
+      {failed.length > 0 && <Checks checks={failed} />}
+      {passed.length === 1 ? (
+        <Checks checks={passed} />
+      ) : (
+        passed.length > 1 && (
+          <details className="passed">
+            <summary className="check pass">
+              <Icon name="pass" />
+              {[asserted && `${plural(asserted, failed.length ? "other check" : "check")} passed`, captured && `${plural(captured, "value")} captured`].filter(Boolean).join(", ")}
+              <Icon name="chevron" />
+            </summary>
+            <Checks checks={passed} />
+          </details>
+        )
+      )}
+    </>
   );
 }
 
@@ -461,23 +435,27 @@ function StepBody({ id }: { id: number }) {
     <div className="step-body">
       <div className="block">
         {e.error && <p className={`error ${tones[e.outcome]}`}>{e.error}</p>}
-        {e.checks.length > 0 && <Checks checks={e.checks} />}
-        <div className="pair">
+        <CheckSummary checks={e.checks} />
+        {e.request_body.hash && (
           <div className="well">
             <h3>Sent</h3>
-            <BodyText body={e.request_body} empty="No body" />
+            <BodyText body={e.request_body} />
           </div>
-          {e.status !== undefined && (
-            <div className="well">
-              <h3>Received</h3>
-              <BodyText body={e.response_body} empty="Empty body" />
-            </div>
-          )}
-        </div>
+        )}
+        {e.response_body.hash && (
+          <div className="well">
+            <h3>Received</h3>
+            <BodyText body={e.response_body} />
+          </div>
+        )}
       </div>
       <div className="step-links">
-        <Link to={`/request/${e.id}`}>All details of #{e.id}</Link>
+        <Link to={`/request/${e.id}`}>Details</Link>
         {other && <Link to={comparePath(e, other)}>Compare with #{other.id}</Link>}
+        <span>
+          #{e.id}
+          {e.state !== "blocked" && e.outcome !== "sending" && `, ${duration(e.duration_ms)}`}
+        </span>
       </div>
     </div>
   );
@@ -501,10 +479,6 @@ export function RequestPage({ id }: { id: number }) {
   return (
     <div className="with-list">
       <nav className="requests" aria-label="Requests in this session">
-        <header className="list-head">
-          <h2>Requests</h2>
-          <span>newest first</span>
-        </header>
         <ul>
           {siblings?.exchanges.map((x) => (
             <li key={x.id}>
@@ -515,7 +489,6 @@ export function RequestPage({ id }: { id: number }) {
                 <code className="row-sub">
                   {x.method} <Safe text={target(x.url)} />
                 </code>
-                <span className="row-side">{x.outcome === "sending" || x.outcome === "blocked" ? "" : duration(x.duration_ms)}</span>
               </Link>
             </li>
           ))}
@@ -536,7 +509,9 @@ export function RequestPage({ id }: { id: number }) {
             </p>
           </div>
           <div className="actions">
-            <CopyButton text={forAgent(e)}>Copy for agent</CopyButton>
+            <CopyButton text={forAgent(e)} title="Copy for agent">
+              <Icon name="copy" />
+            </CopyButton>
           </div>
         </header>
         {(e.error || e.redirect_from || e.replay_of) && (
@@ -555,7 +530,7 @@ export function RequestPage({ id }: { id: number }) {
           </Part>
         )}
         {e.checks.length > 0 && (
-          <Part title="Checks" side={failed ? `${failed} of ${e.checks.length} failed` : `all ${e.checks.length} passed`}>
+          <Part title="Checks" side={failed && e.checks.length > 1 ? `${failed} of ${e.checks.length} failed` : undefined}>
             <Checks checks={e.checks} />
           </Part>
         )}
@@ -584,12 +559,9 @@ export function RequestPage({ id }: { id: number }) {
           </details>
         )}
         {other && (
-          <footer className="page-foot">
-            <span>
-              {other.id > e.id ? "Sent again after this" : "Sent before this"} as #{other.id}, {result(other)}.
-            </span>
+          <footer className="part">
             <Link className="button" to={comparePath(e, other)}>
-              Compare with #{other.id}
+              Compare with {other.id > e.id ? "the next try" : "the try before"}, {result(other)}
             </Link>
           </footer>
         )}
@@ -614,14 +586,16 @@ function Part({ title, side, children }: { title?: string; side?: string; childr
 
 const changed = (lines: Line[]) => lines.some((l) => l.op !== " ");
 
-function Diff({ lines, title, empty }: { lines: Line[]; title: string; empty: string }) {
+/** What differs. What is the same in both is folded, and what neither has is left out. */
+function Diff({ lines, title }: { lines: Line[]; title: string }) {
+  if (lines.length === 0) return null;
   if (!changed(lines))
     return (
-      <Part title={title} side="same in both">
-        <div className="well">{lines.length ? <pre>{lines.map((l) => l.text).join("\n")}</pre> : <p className="empty-body">{empty}</p>}</div>
-      </Part>
+      <details className="part">
+        <summary>{title}, same in both</summary>
+        <pre className="well">{lines.map((l) => l.text).join("\n")}</pre>
+      </details>
     );
-  const count = (op: string) => lines.filter((l) => l.op === op).length;
   const side = (op: "-" | "+") => (
     <div className="well diff">
       {lines
@@ -635,7 +609,7 @@ function Diff({ lines, title, empty }: { lines: Line[]; title: string; empty: st
     </div>
   );
   return (
-    <Part title={title} side={`${plural(count("-"), "line")} removed, ${count("+")} added`}>
+    <Part title={title}>
       <div className="pair">
         {side("-")}
         {side("+")}
@@ -653,10 +627,6 @@ export function ComparePage({ a, b }: { a: number; b: number }) {
   return (
     <div className="with-list">
       <nav className="requests" aria-label="Every try of this request">
-        <header className="list-head">
-          <h2>Every try</h2>
-          <span>oldest first</span>
-        </header>
         <ul>
           {detail?.tries.map((t) => {
             const shown = t.id === a || t.id === b;
@@ -666,8 +636,7 @@ export function ComparePage({ a, b }: { a: number; b: number }) {
                   <Mark outcome={t.outcome} />
                   <span className="row-title">#{t.id}</span>
                   <strong className={`row-side ${tones[t.outcome]}`}>{result(t)}</strong>
-                  <span className="row-sub">{t.why}</span>
-                  <span className="row-side">{dateTime(t.created_at)}</span>
+                  <span className="row-sub">{dateTime(t.created_at)}</span>
                 </Link>
               </li>
             );
@@ -687,7 +656,9 @@ export function ComparePage({ a, b }: { a: number; b: number }) {
             <p>{data.b.why}</p>
           </div>
           <div className="actions">
-            <CopyButton text={`Compare argon requests #${a} and #${b}. Run: argon diff ${a} ${b}`}>Copy for agent</CopyButton>
+            <CopyButton text={`Compare argon requests #${a} and #${b}. Run: argon diff ${a} ${b}`} title="Copy for agent">
+              <Icon name="copy" />
+            </CopyButton>
           </div>
         </header>
         <section className="part pair">
@@ -695,19 +666,19 @@ export function ComparePage({ a, b }: { a: number; b: number }) {
             <div key={e.id}>
               <h2 className="compare-head">
                 <Link to={`/request/${e.id}`}>#{e.id}</Link>
-                <span>
-                  {dateTime(e.created_at)}  ·  {duration(e.duration_ms)}
-                </span>
+                <span>{duration(e.duration_ms)}</span>
                 <ResultPill exchange={e} />
               </h2>
               {e.error && <p className={`error ${tones[e.outcome]}`}>{e.error}</p>}
-              <Checks checks={e.checks} />
+              <div className="checks">
+                <CheckSummary checks={e.checks} />
+              </div>
             </div>
           ))}
         </section>
-        <Diff title="Request body" lines={data.request} empty="No body" />
-        <Diff title="Response headers" lines={data.headers} empty="No headers" />
-        <Diff title="Response body" lines={data.response} empty="No body" />
+        <Diff title="Request body" lines={data.request} />
+        <Diff title="Response headers" lines={data.headers} />
+        <Diff title="Response body" lines={data.response} />
       </article>
     </div>
   );

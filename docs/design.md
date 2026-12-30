@@ -177,7 +177,8 @@ A page is about one project and never mixes in another: its sessions, its search
 
 The page has no boxes. It has three surfaces, each lighter than the one it lies on: the desk, a sheet, and what was
 opened on the sheet. A chosen row has the colour of the surface it opened and runs into it, so project, session,
-endpoint and requests read as one shape. The style is H in [ui/](ui/).
+endpoint and requests read as one shape. The style is H in [ui/](ui/), with less text: the page says each thing once,
+and in lists only what is out of the ordinary. The rest is in the title of a row and on the page of a request.
 
 The page can pin and delete sessions; it changes nothing else. Bodies are always shown as text, never HTML, under a
 strict content security policy. The server polls `PRAGMA data_version`, which also sees what other processes write,

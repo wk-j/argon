@@ -9,11 +9,6 @@ export const time = (ms: number) => clock.format(ms);
 export const dateTime = (ms: number) =>
   new Date(ms).toDateString() === new Date().toDateString() ? time(ms) : `${day.format(ms)} ${time(ms)}`;
 
-const minute = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
-
-/** The time today, or else the day. */
-export const shortTime = (ms: number) => (new Date(ms).toDateString() === new Date().toDateString() ? minute : day).format(ms);
-
 export function ago(ms: number, now: number) {
   const minutes = Math.floor((now - ms) / 60_000);
   if (minutes < 1) return "now";
@@ -84,13 +79,12 @@ export function tally(list: Tally[]): Tally {
   return all;
 }
 
-export function summary(s: Tally): { text: string; tone?: Tone } {
-  const total = plural(s.total, "request");
-  if (s.sending) return { text: `${total} · sending`, tone: "running" };
-  if (s.failed) return { text: `${total} · ${count(s.failed)} failed`, tone: "fail" };
-  if (s.no_response) return { text: `${total} · ${s.no_response} no response`, tone: "quiet" };
-  if (s.blocked) return { text: `${total} · ${s.blocked} blocked`, tone: "blocked" };
-  return { text: s.total ? `${total} · all passed` : "no requests" };
+/** What deserves a look, if anything does. */
+export function notable(s: Tally): { text: string; tone: Tone } | undefined {
+  if (s.sending) return { text: "sending", tone: "running" };
+  if (s.failed) return { text: `${count(s.failed)} failed`, tone: "fail" };
+  if (s.no_response) return { text: "no response", tone: "quiet" };
+  if (s.blocked) return { text: "blocked", tone: "blocked" };
 }
 
 export const projectPath = (name: string) => `/project/${encodeURIComponent(name)}`;
