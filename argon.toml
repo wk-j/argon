@@ -1,0 +1,5 @@
+project = "argon"
+
+[env.prod]
+hosts = ["argon.example.ts.net"]
+vars = { base = "https://argon.example.ts.net" }
