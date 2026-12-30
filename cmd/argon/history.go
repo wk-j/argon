@@ -26,6 +26,7 @@ type view struct {
 	ID              int64         `json:"id"`
 	Outcome         string        `json:"outcome"`
 	State           string        `json:"state"`
+	Project         string        `json:"project"`
 	Session         string        `json:"session"`
 	Machine         string        `json:"machine"`
 	Env             string        `json:"env"`
@@ -51,7 +52,7 @@ func (a *app) view(ex *store.Exchange) (*view, error) {
 		return nil, err
 	}
 	v := &view{
-		ID: ex.ID, Outcome: ex.Outcome, State: ex.State, Session: ex.Session, Machine: ex.Machine, Env: ex.Env, Why: ex.Why, Method: ex.Method, URL: ex.URL,
+		ID: ex.ID, Outcome: ex.Outcome, State: ex.State, Project: ex.Project, Session: ex.Session, Machine: ex.Machine, Env: ex.Env, Why: ex.Why, Method: ex.Method, URL: ex.URL,
 		RedirectFrom: ex.RedirectFrom, ReplayOf: ex.ReplayOf, Status: ex.Status, DurationMS: ex.DurationMS, Error: ex.Error,
 		Checks: ex.Checks, ResponseHeaders: ex.ResponseHeaders, ResponseSize: ex.ResponseSize, at: ex.CreatedAt,
 	}
@@ -197,13 +198,17 @@ func (a *app) list(_ context.Context, args []string) (int, error) {
 		return exitOK, nil
 	}
 	w := tabwriter.NewWriter(a.out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "ID\tTIME\tRESULT\tSTATUS\tMS\tREQUEST\tWHY")
+	project := func(string) string { return "" }
+	if filter.Project == "" { // requests of several projects
+		project = func(name string) string { return name + "\t" }
+	}
+	fmt.Fprintf(w, "ID\tTIME\t%sRESULT\tSTATUS\tMS\tREQUEST\tWHY\n", project("PROJECT"))
 	for _, ex := range found {
 		status := "-"
 		if ex.Status != 0 {
 			status = strconv.Itoa(ex.Status)
 		}
-		fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%d\t%s %s\t%s\n", ex.ID, time.UnixMilli(ex.CreatedAt).Format("01-02 15:04:05"),
+		fmt.Fprintf(w, "%d\t%s\t%s%s\t%s\t%d\t%s %s\t%s\n", ex.ID, time.UnixMilli(ex.CreatedAt).Format("01-02 15:04:05"), project(ex.Project),
 			strings.ReplaceAll(ex.Outcome, "_", " "), status, ex.DurationMS, ex.Method, ex.URL, ex.Why)
 	}
 	return exitOK, w.Flush()

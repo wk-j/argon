@@ -38,16 +38,17 @@ func TestEndpoints(t *testing.T) {
 	defer s.Close()
 	var session int64
 	for i, r := range []struct {
-		title, method, url string
-		status             int // 0 for no response
+		project, title, method, url string
+		status                      int // 0 for no response
 	}{
-		{"a", "GET", "http://x/orders/1", 500},
-		{"a", "GET", "http://x/orders/2?full=1", 200},
-		{"a", "POST", "http://x/orders", 0},
-		{"a", "GET", "http://x/orders/3", 200},
-		{"b", "GET", "http://x/orders/4", 500},
+		{"p", "a", "GET", "http://x/orders/1", 500},
+		{"p", "a", "GET", "http://x/orders/2?full=1", 200},
+		{"p", "a", "POST", "http://x/orders", 0},
+		{"p", "a", "GET", "http://x/orders/3", 200},
+		{"p", "b", "GET", "http://x/orders/4", 500},
+		{"other", "c", "GET", "http://x/orders/5", 500},
 	} {
-		id, err := s.Begin(&Request{Session: SessionRef{Project: "p", Title: r.title}, Method: r.method, URL: r.url})
+		id, err := s.Begin(&Request{Session: SessionRef{Project: r.project, Title: r.title}, Method: r.method, URL: r.url})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -64,7 +65,7 @@ func TestEndpoints(t *testing.T) {
 		}
 		s.db.Exec("UPDATE exchanges SET created_at = ? WHERE id = ?", 1000+i*trendParts, id)
 	}
-	list, err := s.Endpoints(session, "")
+	list, err := s.Endpoints(Filter{SessionID: session})
 	if err != nil || len(list) != 2 {
 		t.Fatalf("%d endpoints, %v", len(list), err)
 	}
@@ -78,8 +79,11 @@ func TestEndpoints(t *testing.T) {
 	if post.NoResponse != 1 || slices.Max(post.Trend) != trendUnanswered {
 		t.Errorf("POST: %+v", post)
 	}
-	if list, err := s.Endpoints(session, "full=1"); err != nil || len(list) != 1 || list[0].Total != 1 {
+	if list, err := s.Endpoints(Filter{SessionID: session, Text: "full=1"}); err != nil || len(list) != 1 || list[0].Total != 1 {
 		t.Errorf("text must narrow the requests: %v %v", list, err)
+	}
+	if list, err := s.Endpoints(Filter{Project: "p"}); err != nil || len(list) != 2 || list[0].Total != 4 || list[0].Failed != 2 {
+		t.Errorf("a project has the requests of its sessions and no others: %v %v", list, err)
 	}
 	found, err := s.Exchanges(Filter{SessionID: session, Method: "GET", Route: "/orders/{id}", Outcome: []string{"passed"}, Limit: 10})
 	if err != nil || len(found) != 2 || found[0].URL != "http://x/orders/3" {

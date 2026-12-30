@@ -164,6 +164,10 @@ captured them. They are never sent to the server.
 
 ## Web UI
 
+A page is about one project and never mixes in another: its sessions, its search results, its counts. Only the list at
+`/` names every project, and it shows no more than their totals; with a single project, `/` is that project.
+
+- **Project**: the endpoints and requests of all its sessions together, laid out like a session.
 - **Session**: what one task sent requests to, and how each endpoint did over time. An endpoint is a method and a path
   with `{id}` for numbers, UUIDs and keys, so thousands of requests stay a short list. Choosing one shows its requests,
   newest first, starting with those that failed; the agent's reason is the headline. The path is worked out when it is

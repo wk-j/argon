@@ -1,15 +1,35 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type Comparison, type Detail, type Endpoint, type Exchange, type Info, type Line, request, type Session, type Try } from "./api";
+import { type Comparison, type Detail, type Endpoint, type Exchange, type Info, type Line, request, type Session, type Tally, type Try } from "./api";
 import { type Counts, Endpoints, nameOf, problems, sum } from "./endpoints";
-import { ago, bytes, count, dateTime, duration, forAgent, listForAgent, plural, result, summary, target, tones } from "./format";
+import { ago, bytes, count, dateTime, duration, forAgent, listForAgent, plural, projectPath, result, summary, tally, target, tones } from "./format";
 import { navigate, useApi, useNow, useSearch } from "./hooks";
 import { BodyText, Checks, CopyButton, HeaderList, Icon, Link, Loading, Mark, Notice, Pill, ResultPill, Safe } from "./ui";
 
-export function Sessions({ sessions, current }: { sessions: Session[]; current?: number }) {
+interface SessionsProps {
+  project: string;
+  /** All sessions of the project, latest first. */
+  all: Session[];
+  /** Those to list. */
+  listed: Session[];
+  /** The one being read, or "all" for the project as a whole. */
+  current?: number | "all";
+}
+
+export function Sessions({ project, all, listed, current }: SessionsProps) {
   const now = useNow(30_000);
+  const whole = summary(tally(all));
   return (
     <ul>
-      {sessions.map((s) => {
+      {all[0] && (
+        <li>
+          <Link to={projectPath(project)} className="row" aria-current={current === "all" ? "page" : undefined}>
+            <span className="row-title">All sessions</span>
+            <span className="row-side">{ago(all[0].last_at, now)}</span>
+            <span className={`row-sub ${whole.tone ?? ""}`}>{whole.text}</span>
+          </Link>
+        </li>
+      )}
+      {listed.map((s) => {
         const { text, tone } = summary(s);
         return (
           <li key={s.id}>
@@ -20,12 +40,59 @@ export function Sessions({ sessions, current }: { sessions: Session[]; current?:
               </span>
               <span className="row-side">{ago(s.last_at, now)}</span>
               <span className={`row-sub ${tone ?? ""}`}>{text}</span>
-              <span className="row-side">{s.project}</span>
             </Link>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** The projects to choose from. Nothing of what is in them is shown here. */
+export function Projects({ sessions, query }: { sessions?: Session[]; query: string }) {
+  const now = useNow(30_000);
+  if (!sessions) return <section className="panel"><Loading /></section>;
+  const projects = new Map<string, Session[]>(); // latest used first, as the sessions are
+  for (const s of sessions) {
+    const list = projects.get(s.project);
+    if (list) list.push(s);
+    else projects.set(s.project, [s]);
+  }
+  if (projects.size === 0) return <section className="panel"><Notice title={`Nothing matches “${query}”`} /></section>;
+  return (
+    <nav className="panel projects" aria-label="Projects">
+      <header className="list-head">
+        <h2>Projects</h2>
+        {query && <span>{count(projects.size)} with a match</span>}
+      </header>
+      <div className="project-row titles" aria-hidden="true">
+        <span>Project</span>
+        <span>Sessions</span>
+        <span>Requests</span>
+        <span>Failed</span>
+        <span>Last used</span>
+      </div>
+      <ul>
+        {[...projects].map(([name, list]) => {
+          const all = tally(list);
+          return (
+            <li key={name}>
+              <Link
+                to={projectPath(name)}
+                className="project-row"
+                aria-label={`${name}, ${plural(list.length, "session")}, ${plural(all.total, "request")}, ${count(all.failed)} failed`}
+              >
+                <strong>{name}</strong>
+                <span>{count(list.length)}</span>
+                <span>{count(all.total)}</span>
+                {all.failed ? <strong className="fail">{count(all.failed)}</strong> : <span>–</span>}
+                <span>{ago(list[0]!.last_at, now)}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 
@@ -79,12 +146,41 @@ function Failure({ error }: { error: Error }) {
 const pageSize = 100;
 const maxShown = 10_000; // the server gives no more
 
-export function SessionPage({ session, query }: { session: Session; query: string }) {
-  const { data: endpoints, error } = useApi<Endpoint[]>(`/api/sessions/${session.id}/endpoints?q=${encodeURIComponent(query)}`);
-  const [actionError, setActionError] = useState("");
-  const name = useSearch().get("endpoint");
-  const picked = endpoints?.find((e) => nameOf(e) === name);
+const Results = ({ of }: { of: Tally }) => (
+  <>
+    {of.passed > 0 && <Pill tone="pass">{count(of.passed)} passed</Pill>}
+    {of.failed > 0 && <Pill tone="fail">{count(of.failed)} failed</Pill>}
+    {of.no_response > 0 && <Pill tone="quiet">{count(of.no_response)} no response</Pill>}
+    {of.blocked > 0 && <Pill tone="blocked">{count(of.blocked)} blocked</Pill>}
+  </>
+);
 
+/** One project: what all its sessions sent requests to. */
+export function ProjectPage({ project, sessions, query }: { project: string; sessions: Session[]; query: string }) {
+  const all = tally(sessions);
+  const envs = [...new Set(sessions.flatMap((s) => s.envs))].sort();
+  return (
+    <div className="session">
+      <header className="panel page-head">
+        <div>
+          <h1>{project}</h1>
+          <p>
+            {[envs.join(", "), plural(sessions.length, "session"), plural(all.total, "request"), `last used ${dateTime(sessions[0]!.last_at)}`]
+              .filter(Boolean)
+              .join("  ·  ")}
+          </p>
+        </div>
+        <div className="actions">
+          <Results of={all} />
+        </div>
+      </header>
+      <Breakdown project={project} envs={envs} query={query} />
+    </div>
+  );
+}
+
+export function SessionPage({ session, query }: { session: Session; query: string }) {
+  const [actionError, setActionError] = useState("");
   const act = (path: string, init: RequestInit) => {
     setActionError("");
     return request(path, init).catch((e: Error) => {
@@ -110,10 +206,7 @@ export function SessionPage({ session, query }: { session: Session; query: strin
           </p>
         </div>
         <div className="actions">
-          {session.passed > 0 && <Pill tone="pass">{count(session.passed)} passed</Pill>}
-          {session.failed > 0 && <Pill tone="fail">{count(session.failed)} failed</Pill>}
-          {session.no_response > 0 && <Pill tone="quiet">{count(session.no_response)} no response</Pill>}
-          {session.blocked > 0 && <Pill tone="blocked">{count(session.blocked)} blocked</Pill>}
+          <Results of={session} />
           <button
             type="button"
             aria-pressed={session.pinned}
@@ -131,7 +224,7 @@ export function SessionPage({ session, query }: { session: Session; query: strin
             onClick={() => {
               if (!confirm(`Delete “${session.title}” and its ${plural(session.total, "request")}? This cannot be undone.`)) return;
               act(`/api/sessions/${session.id}`, { method: "DELETE" }).then(
-                () => navigate("/"),
+                () => navigate(projectPath(session.project)),
                 () => {},
               );
             }}
@@ -145,47 +238,67 @@ export function SessionPage({ session, query }: { session: Session; query: strin
           </p>
         )}
       </header>
-      {!endpoints || endpoints.length === 0 ? (
-        <section className="panel">
-          {error ? (
-            <Failure error={error} />
-          ) : !endpoints ? (
-            <Loading />
-          ) : (
-            <Notice title={query ? `Nothing here matches “${query}”` : "No requests in this session"} />
-          )}
-        </section>
-      ) : (
-        <div className="by-endpoint" data-picked={picked ? "" : undefined}>
-          <Endpoints list={endpoints} picked={picked} searching={query !== ""} />
-          <Requests key={picked && nameOf(picked)} session={session} endpoint={picked} counts={picked ?? sum(endpoints)} among={endpoints.length} query={query} />
-        </div>
-      )}
+      <Breakdown project={session.project} session={session} envs={session.envs} query={query} />
+    </div>
+  );
+}
+
+/** Which requests a page is about: those of one session, or of a whole project. */
+interface Scope {
+  project: string;
+  session?: Session;
+  envs: string[];
+  query: string;
+}
+
+const scopeQuery = ({ project, session, query }: Scope): Record<string, string> =>
+  session ? { session: String(session.id), q: query } : { project, q: query };
+
+/** The endpoints of a session or project, and the requests to the chosen one. */
+function Breakdown(scope: Scope) {
+  const { data: endpoints, error } = useApi<Endpoint[]>(`/api/endpoints?${new URLSearchParams(scopeQuery(scope))}`);
+  const name = useSearch().get("endpoint");
+  const picked = endpoints?.find((e) => nameOf(e) === name);
+  if (!endpoints || endpoints.length === 0)
+    return (
+      <section className="panel">
+        {error ? (
+          <Failure error={error} />
+        ) : !endpoints ? (
+          <Loading />
+        ) : (
+          <Notice title={scope.query ? `Nothing here matches “${scope.query}”` : "No requests here"} />
+        )}
+      </section>
+    );
+  return (
+    <div className="by-endpoint" data-picked={picked ? "" : undefined}>
+      <Endpoints list={endpoints} picked={picked} searching={scope.query !== ""} />
+      <Requests key={picked && nameOf(picked)} scope={scope} endpoint={picked} counts={picked ?? sum(endpoints)} among={endpoints.length} />
     </div>
   );
 }
 
 interface RequestsProps {
-  session: Session;
+  scope: Scope;
   /** The endpoint they went to, or undefined for all of them. */
   endpoint?: Endpoint;
   counts: Counts;
-  /** How many endpoints the session has. */
+  /** How many endpoints there are. */
   among: number;
-  query: string;
 }
 
 /** The requests to one endpoint, or to all, newest first. */
-function Requests({ session, endpoint, counts, among, query }: RequestsProps) {
+function Requests({ scope, endpoint, counts, among }: RequestsProps) {
   const [pages, setPages] = useState(1);
   const wanted = useSearch().get("result");
-  // Start with what went wrong, unless one page shows the whole session anyway.
+  // Start with what went wrong, unless one page shows everything anyway.
   // Decided once, so the list does not change under the reader.
   const [start] = useState(() => (endpoint || counts.total > pageSize ? problems.find(([key]) => counts[key])?.[0] : undefined) ?? "all");
   const results = [...problems, ["passed", "Passed"] as const].filter(([key]) => counts[key]);
   const chosen = wanted === "all" ? wanted : (results.find(([key]) => key === wanted)?.[0] ?? start);
 
-  const filter = new URLSearchParams({ session: String(session.id), limit: String(pages * pageSize), q: query });
+  const filter = new URLSearchParams({ ...scopeQuery(scope), limit: String(pages * pageSize) });
   if (endpoint) {
     filter.set("method", endpoint.method);
     filter.set("route", endpoint.route);
@@ -217,7 +330,9 @@ function Requests({ session, endpoint, counts, among, query }: RequestsProps) {
               "Every endpoint"
             )}
           </h2>
-          <CopyButton text={listForAgent(session, endpoint, chosen === "failed")}>Copy for agent</CopyButton>
+          <CopyButton text={listForAgent({ project: scope.project, session: scope.session?.title, endpoint, failed: chosen === "failed" })}>
+            Copy for agent
+          </CopyButton>
         </div>
         <p>
           {!endpoint
@@ -249,7 +364,14 @@ function Requests({ session, endpoint, counts, among, query }: RequestsProps) {
         <>
           <ol className="story">
             {list.exchanges.map((e) => (
-              <Step key={e.id} exchange={e} openAtFirst={e.id === list.first} showEnv={session.envs.length > 1} route={endpoint?.route} />
+              <Step
+                key={e.id}
+                exchange={e}
+                openAtFirst={e.id === list.first}
+                showEnv={scope.envs.length > 1}
+                showSession={!scope.session}
+                route={endpoint?.route}
+              />
             ))}
           </ol>
           {list.more &&
@@ -297,11 +419,12 @@ interface StepProps {
   exchange: Exchange;
   openAtFirst: boolean;
   showEnv: boolean;
+  showSession: boolean;
   /** The route all of them share. The URL is then shown only when it says more. */
   route?: string;
 }
 
-function Step({ exchange: e, openAtFirst, showEnv, route }: StepProps) {
+function Step({ exchange: e, openAtFirst, showEnv, showSession, route }: StepProps) {
   const [choice, setChoice] = useState<boolean>();
   const open = choice ?? openAtFirst;
   const captured = e.checks.filter((c) => c.kind === "capture" && c.passed).map((c) => c.expression);
@@ -325,6 +448,7 @@ function Step({ exchange: e, openAtFirst, showEnv, route }: StepProps) {
             {e.redirect_from && <span>after redirect</span>}
             {e.replay_of && <span>repeats #{e.replay_of}</span>}
             {captured.length > 0 && <span className="running">captured {captured.join(", ")}</span>}
+            {showSession && <span>in {e.session}</span>}
           </span>
         </span>
         <strong className={`step-result ${tones[e.outcome]}`}>{result(e)}</strong>

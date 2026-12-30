@@ -67,7 +67,6 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); }
 .top nav > * { overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
 .top nav > *::before { content: "/"; margin-right: 10px; color: var(--color-text-secondary); }
 .top nav > * + * { margin-left: 10px; }
-.project { color: var(--color-text-secondary); }
 .install { font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .install:hover { text-decoration: underline; }
 .search {
@@ -128,6 +127,17 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); }
 .row-sub, .row-side { font-size: 12px; }
 .row-sub:not(.pass, .fail, .quiet, .blocked, .running), span.row-side { color: var(--color-text-secondary); }
 .row-side { text-align: right; }
+.picker { display: grid; gap: 4px; padding: 10px 16px 12px; border-bottom: 1px solid var(--color-border-default); font-size: 12px; font-weight: 700; color: var(--color-text-secondary); }
+.picker select {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--color-line-default);
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: 600 13px var(--sans);
+}
 
 .mark { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%; background: var(--bg); }
 .pill {
@@ -206,7 +216,7 @@ details[open].part > summary { margin-bottom: 8px; }
 .endpoints { position: sticky; top: calc(var(--top) + 16px); display: flex; flex-direction: column; max-height: calc(100vh - var(--top) - 32px); overflow: hidden; container-type: inline-size; }
 .endpoints .list-head { flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 20px; }
 .endpoints .rows { overflow-y: auto; }
-.endpoint {
+.endpoint, .project-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 62px 50px 72px 46px;
   gap: 12px;
@@ -224,14 +234,17 @@ details[open].part > summary { margin-bottom: 8px; }
   text-align: left;
   text-decoration: none;
 }
-.endpoint:hover { background: var(--color-bg-neutral); border-color: var(--color-border-default) transparent transparent; }
-.endpoint:focus-visible { outline-offset: -2px; }
+.projects .list-head { padding: 10px 20px; }
+.project-row { grid-template-columns: minmax(0, 1fr) 80px 90px 80px 90px; min-height: 42px; }
+.project-row > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.endpoint:hover, .project-row:hover { background: var(--color-bg-neutral); border-color: var(--color-border-default) transparent transparent; }
+.endpoint:focus-visible, .project-row:focus-visible { outline-offset: -2px; }
 .endpoint[aria-current] { background: var(--color-status-running-bg); border-left-color: var(--color-status-running-line); }
-.endpoint > :nth-child(n + 2) { text-align: right; }
+.endpoint > :nth-child(n + 2), .project-row > :nth-child(n + 2) { text-align: right; }
 .endpoint > .trend { text-align: left; }
 .endpoint > time { font-size: 12px; color: var(--color-text-secondary); white-space: nowrap; }
-.endpoint.titles { min-height: 24px; background: var(--color-bg-neutral); color: var(--color-text-secondary); font-weight: 600; font-size: 11.5px; }
-.endpoint.titles > * { font-size: inherit; }
+.titles, .titles:hover { min-height: 24px; background: var(--color-bg-neutral); color: var(--color-text-secondary); font-weight: 600; font-size: 11.5px; }
+.titles > * { font-size: inherit; }
 .endpoint code { display: flex; min-width: 0; white-space: nowrap; }
 .endpoint code > span:first-child:not(:only-child) { flex: 0 0 56px; font-weight: 700; color: var(--color-text-secondary); }
 /* Paths differ at their end, so a long one loses its start: rtl cuts there, and bdi keeps the text itself ltr. */
@@ -318,9 +331,11 @@ details[open].part > summary { margin-bottom: 8px; }
   .top { flex-wrap: wrap; height: auto; padding: 8px 12px; gap: 8px 12px; }
   .search { order: 3; width: 100%; }
   .layout { grid-template-columns: minmax(0, 1fr); padding: 12px; }
-  .sidebar { position: static; max-height: none; }
-  /* One thing at a time: the list at /, its contents elsewhere. */
-  .layout[data-page="home"] .content:not(:only-child), .layout:not([data-page="home"]) .sidebar { display: none; }
+  /* A project shows its sessions above what they did; a session is on its own. */
+  .sidebar { position: static; max-height: 40vh; }
+  .layout:not([data-page="project"]) .sidebar { display: none; }
+  .project-row { grid-template-columns: minmax(0, 1fr) 62px 50px; }
+  .project-row > :nth-child(2), .project-row > :nth-child(5) { display: none; }
   .pair { grid-template-columns: minmax(0, 1fr); }
   .story { padding: 0 12px; }
   .step-body { padding-left: 0; }

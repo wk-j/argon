@@ -1,4 +1,4 @@
-import type { Endpoint, Exchange, Outcome, Session } from "./api";
+import type { Endpoint, Exchange, Outcome, Tally } from "./api";
 
 const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
@@ -78,7 +78,13 @@ export const tones: Record<Outcome, Tone> = {
   sending: "running",
 };
 
-export function summary(s: Session): { text: string; tone?: Tone } {
+export function tally(list: Tally[]): Tally {
+  const all: Tally = { total: 0, passed: 0, failed: 0, no_response: 0, blocked: 0, sending: 0 };
+  for (const one of list) for (const key of Object.keys(all) as (keyof Tally)[]) all[key] += one[key];
+  return all;
+}
+
+export function summary(s: Tally): { text: string; tone?: Tone } {
   const total = plural(s.total, "request");
   if (s.sending) return { text: `${total} · sending`, tone: "running" };
   if (s.failed) return { text: `${total} · ${count(s.failed)} failed`, tone: "fail" };
@@ -87,14 +93,18 @@ export function summary(s: Session): { text: string; tone?: Tone } {
   return { text: s.total ? `${total} · all passed` : "no requests" };
 }
 
+export const projectPath = (name: string) => `/project/${encodeURIComponent(name)}`;
+
 export const forAgent = (e: Exchange) =>
   `Look at argon request #${e.id}, ${e.method} ${target(e.url)}: "${e.why}". Run: argon show ${e.id}`;
 
 const quoted = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
 
 /** Points an agent at many requests. The CLI finds text, not routes, so it gets the part before the first {id}. */
-export function listForAgent(s: Session, endpoint: Endpoint | undefined, failed: boolean) {
-  const about = `${failed ? "failed requests" : "requests"} ${endpoint ? `to ${endpoint.method} ${endpoint.route}` : `of session "${s.title}"`}`;
-  const text = endpoint ? ` --text ${quoted(endpoint.route.split("{id}")[0]!)}` : "";
-  return `Look at the ${about} in argon. Run: argon list --session ${quoted(s.title)}${failed ? " --failed" : ""}${text}`;
+export function listForAgent(about: { project: string; session?: string; endpoint?: Endpoint; failed: boolean }) {
+  const { project, session, endpoint, failed } = about;
+  const what = `${failed ? "failed requests" : "requests"}${endpoint ? ` to ${endpoint.method} ${endpoint.route}` : ""}`;
+  const where = `${session ? `session "${session}" of ` : ""}argon project "${project}"`;
+  const flags = [session && `--session ${quoted(session)}`, failed && "--failed", endpoint && `--text ${quoted(endpoint.route.split("{id}")[0]!)}`];
+  return `Look at the ${what} in ${where}. Run in that project: ${["argon list", ...flags].filter(Boolean).join(" ")}`;
 }

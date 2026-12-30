@@ -74,9 +74,9 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("GET /cli/{file}", s.download)
 	mux.HandleFunc("GET /api/info", s.info)
 	mux.HandleFunc("GET /api/sessions", s.sessions)
-	mux.HandleFunc("GET /api/sessions/{id}/endpoints", s.endpoints)
 	mux.HandleFunc("POST /api/sessions/{id}/pin", s.pin)
 	mux.HandleFunc("DELETE /api/sessions/{id}", s.deleteSession)
+	mux.HandleFunc("GET /api/endpoints", s.endpoints)
 	mux.HandleFunc("GET /api/exchanges", s.exchanges)
 	mux.HandleFunc("POST /api/exchanges", s.begin)
 	mux.HandleFunc("GET /api/exchanges/{id}", s.exchange)
@@ -284,10 +284,13 @@ func (s *server) sessions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) endpoints(w http.ResponseWriter, r *http.Request) {
-	if id, ok := number(w, r, "id"); ok {
-		list, err := s.Store.Endpoints(id, r.URL.Query().Get("q"))
-		reply(w, list, err)
+	f := filter(r.URL.Query())
+	if f.Project == "" && f.SessionID == 0 {
+		fail(w, http.StatusBadRequest, "project or session is missing; projects are never counted together")
+		return
 	}
+	list, err := s.Store.Endpoints(f)
+	reply(w, list, err)
 }
 
 func (s *server) pin(w http.ResponseWriter, r *http.Request) {
@@ -311,15 +314,9 @@ func (s *server) deleteSession(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *server) exchanges(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	limit, err := strconv.Atoi(q.Get("limit"))
-	if err != nil || limit < 1 {
-		limit = pageSize
-	}
-	limit = min(limit, maxPage)
-	f := store.Filter{Text: q.Get("q"), Project: q.Get("project"), Session: q.Get("title"), Method: q.Get("method"), Route: q.Get("route"),
-		Host: q.Get("host"), Limit: limit + 1}
+// filter is what a query asks for, without its limit.
+func filter(q url.Values) store.Filter {
+	f := store.Filter{Text: q.Get("q"), Project: q.Get("project"), Session: q.Get("title"), Method: q.Get("method"), Route: q.Get("route"), Host: q.Get("host")}
 	if since, err := strconv.ParseInt(q.Get("since"), 10, 64); err == nil {
 		f.Since = time.UnixMilli(since)
 	}
@@ -327,6 +324,18 @@ func (s *server) exchanges(w http.ResponseWriter, r *http.Request) {
 	if o := q.Get("outcome"); o != "" {
 		f.Outcome = strings.Split(o, ",")
 	}
+	return f
+}
+
+func (s *server) exchanges(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	limit, err := strconv.Atoi(q.Get("limit"))
+	if err != nil || limit < 1 {
+		limit = pageSize
+	}
+	limit = min(limit, maxPage)
+	f := filter(q)
+	f.Limit = limit + 1
 	list, err := s.Store.Exchanges(f)
 	more := len(list) > limit
 	if more {

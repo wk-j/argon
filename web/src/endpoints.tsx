@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Endpoint, Outcome } from "./api";
-import { count, plural, resource, shortTime } from "./format";
+import { count, plural, resource, shortTime, tally } from "./format";
 import { Icon, Link, Safe } from "./ui";
 
 export type Counts = Omit<Endpoint, "method" | "route">;
@@ -17,9 +17,8 @@ export const problems = [
 
 /** Several endpoints as one. passed_since is left out: it means nothing across endpoints. */
 export function sum(list: Endpoint[]): Counts {
-  const all: Counts = { total: 0, passed: 0, failed: 0, no_response: 0, blocked: 0, sending: 0, last_at: 0, passed_since: 0, trend: [] };
+  const all: Counts = { ...tally(list), last_at: 0, passed_since: 0, trend: [] };
   for (const e of list) {
-    for (const key of ["total", "passed", "failed", "no_response", "blocked", "sending"] as const) all[key] += e[key];
     all.last_at = Math.max(all.last_at, e.last_at);
     e.trend.forEach((level, i) => {
       all.trend[i] = Math.max(all.trend[i] ?? 0, level);
@@ -55,7 +54,7 @@ const levels = [
   { tone: "fail", height: 14 },
 ];
 
-/** Results over the session's time. Worse is taller, so colour is not the only sign. */
+/** Results over time. Worse is taller, so colour is not the only sign. */
 function Trend({ parts }: { parts: number[] }) {
   return (
     <svg className="trend" viewBox="0 0 72 14" width="72" height="14" aria-hidden="true">
@@ -84,7 +83,7 @@ const spoken = (name: string, c: Counts) =>
 /** With this many endpoints or fewer, all of them are in view from the start. */
 const few = 20;
 
-/** Everything a session sent requests to, a resource at a time. */
+/** Everything a session or project sent requests to, a resource at a time. */
 export function Endpoints({ list, picked, searching }: { list: Endpoint[]; picked?: Endpoint; searching: boolean }) {
   const [text, setText] = useState("");
   const [only, setOnly] = useState<(typeof problems)[number][0]>();

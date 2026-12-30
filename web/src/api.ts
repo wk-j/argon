@@ -8,7 +8,17 @@ export interface Check {
   passed: boolean;
 }
 
-export interface Session {
+/** How requests went. */
+export interface Tally {
+  total: number;
+  passed: number;
+  failed: number;
+  no_response: number;
+  blocked: number;
+  sending: number;
+}
+
+export interface Session extends Tally {
   id: number;
   project: string;
   machine: string;
@@ -19,29 +29,17 @@ export interface Session {
   started_at: number;
   last_at: number;
   envs: string[];
-  total: number;
-  passed: number;
-  failed: number;
-  no_response: number;
-  blocked: number;
-  sending: number;
 }
 
-/** A method and route, and how a session's requests to it went. */
-export interface Endpoint {
+/** A method and route, and how the requests to it went. */
+export interface Endpoint extends Tally {
   method: string;
   route: string;
-  total: number;
-  passed: number;
-  failed: number;
-  no_response: number;
-  blocked: number;
-  sending: number;
   last_at: number;
   last_failed_at?: number;
   /** Requests that passed after the last failure. */
   passed_since: number;
-  /** The worst result in each part of the session's time: 0 none, 1 passed, 2 not answered or blocked, 3 failed. */
+  /** The worst result in each part of the time: 0 none, 1 passed, 2 not answered or blocked, 3 failed. */
   trend: number[];
 }
 

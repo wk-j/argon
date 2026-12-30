@@ -137,7 +137,8 @@ type Filter struct {
 const textMatch = `(e.url LIKE ? ESCAPE '\' OR e.why LIKE ? ESCAPE '\' OR EXISTS (SELECT 1 FROM bodies b
   WHERE b.hash IN (e.request_body, e.response_body) AND CAST(b.content AS TEXT) LIKE ? ESCAPE '\'))`
 
-func (s *Store) Exchanges(f Filter) ([]*Exchange, error) {
+// where is the condition for the exchanges e and sessions s that match.
+func (f Filter) where() (string, []any) {
 	where, args := []string{"1"}, []any{}
 	add := func(cond string, values ...any) {
 		where = append(where, cond)
@@ -175,7 +176,12 @@ func (s *Store) Exchanges(f Filter) ([]*Exchange, error) {
 	if !f.Since.IsZero() {
 		add("e.created_at >= ?", f.Since.UnixMilli())
 	}
-	return s.exchanges("SELECT "+columns+from+" WHERE "+strings.Join(where, " AND ")+" ORDER BY e.id DESC LIMIT ?", append(args, f.Limit)...)
+	return strings.Join(where, " AND "), args
+}
+
+func (s *Store) Exchanges(f Filter) ([]*Exchange, error) {
+	where, args := f.where()
+	return s.exchanges("SELECT "+columns+from+" WHERE "+where+" ORDER BY e.id DESC LIMIT ?", append(args, f.Limit)...)
 }
 
 // Tries lists requests with the same method and URL in the same project,

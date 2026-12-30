@@ -72,7 +72,7 @@ func isID(s string) bool {
 	return digits > 0 && (digits == len(s) || len(s) >= 8 && (hex || digits >= 4))
 }
 
-// trendParts is how many parts of a session's time a trend has.
+// trendParts is how many parts the time from the first request to the last has.
 const trendParts = 24
 
 // What a part of a trend can hold, worst last. The worst one wins.
@@ -83,7 +83,7 @@ const (
 	trendFailed
 )
 
-// Endpoint is a method and route, and how a session's requests to it went.
+// Endpoint is a method and route, and how the requests to it went.
 type Endpoint struct {
 	Method       string `json:"method"`
 	Route        string `json:"route"`
@@ -96,18 +96,14 @@ type Endpoint struct {
 	LastAt       int64  `json:"last_at"`
 	LastFailedAt int64  `json:"last_failed_at,omitempty"`
 	PassedSince  int    `json:"passed_since"` // after the last failure
-	Trend        []int  `json:"trend"`        // the worst result in each part of the session's time
+	Trend        []int  `json:"trend"`        // the worst result in each part of the time
 }
 
-// Endpoints lists what a session sent requests to, in order of first use. text
-// keeps the requests that match, as in Filter.
-func (s *Store) Endpoints(session int64, text string) ([]*Endpoint, error) {
-	where, args := "e.session_id = ?", []any{session}
-	if text != "" {
-		q := like(text)
-		where, args = where+" AND "+textMatch, append(args, q, q, q)
-	}
-	rows, err := s.db.Query(`SELECT e.method, e.url, `+outcome+`, e.created_at FROM exchanges e WHERE `+where+` ORDER BY e.id`, args...)
+// Endpoints lists what the matching requests were sent to, in order of first
+// use. It counts all of them, whatever the filter's limit.
+func (s *Store) Endpoints(f Filter) ([]*Endpoint, error) {
+	where, args := f.where()
+	rows, err := s.db.Query(`SELECT e.method, e.url, `+outcome+`, e.created_at`+from+` WHERE `+where+` ORDER BY e.id`, args...)
 	if err != nil {
 		return nil, err
 	}
