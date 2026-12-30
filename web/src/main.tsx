@@ -4,7 +4,7 @@ import { type Exchange, type Info, type Session, takeToken } from "./api";
 import { plural, projectPath } from "./format";
 import { navigate, useApi, useLive, usePath, Version } from "./hooks";
 import { LookMenu } from "./look";
-import { ComparePage, InstallPage, ProjectPage, Projects, RequestPage, SessionPage, Sessions } from "./pages";
+import { ComparePage, InstallPage, ProjectPage, Projects, RequestPage, SessionHead, SessionPage, Sessions } from "./pages";
 import { Icon, Link, Loading, Notice, SearchBox } from "./ui";
 import "./themes.css";
 import "./styles.css";
@@ -78,6 +78,7 @@ function Shell(props: { route: Route; query: string; onQuery: (q: string) => voi
   const listed = query ? matches?.filter((s) => s.project === project) : own;
   const inProject = page === "project" || page === "session" || page === "request" || page === "compare";
   const single = page === "project" && own.length === 1 ? own[0] : undefined; // a project of one session is that session
+  const open = route.page === "session" ? session : single;
 
   let content;
   if (route.page === "unknown") content = <Notice title="There is no such page" />;
@@ -104,26 +105,29 @@ function Shell(props: { route: Route; query: string; onQuery: (q: string) => voi
           <img src="/icon.svg" alt="" width="20" height="20" />
           argon
         </Link>
-        <nav aria-label="Breadcrumb">
-          {project && (page === "project" ? <span aria-current="page">{project}</span> : <Link to={projectPath(project)}>{project}</Link>)}
-          {session && (
-            <>
-              {route.page === "session" ? <span aria-current="page">{session.title}</span> : <Link to={`/session/${session.id}`}>{session.title}</Link>}
-              {route.page === "request" && <span aria-current="page">#{route.id}</span>}
-              {route.page === "compare" && <span aria-current="page">#{route.a} and #{route.b}</span>}
-            </>
+        <div className="bar">
+          <nav aria-label="Breadcrumb">
+            {project && (page === "project" ? <span aria-current="page">{project}</span> : <Link to={projectPath(project)}>{project}</Link>)}
+            {session && (
+              <>
+                {route.page === "session" ? <span aria-current="page">{session.title}</span> : <Link to={`/session/${session.id}`}>{session.title}</Link>}
+                {route.page === "request" && <span aria-current="page">#{route.id}</span>}
+                {route.page === "compare" && <span aria-current="page">#{route.a} and #{route.b}</span>}
+              </>
+            )}
+          </nav>
+          {open && <SessionHead key={open.id} session={open} />}
+          {info?.install && (route.page === "home" || route.page === "install") && (
+            <Link to="/install" className="install" aria-current={route.page === "install" ? "page" : undefined}>
+              Install the CLI
+            </Link>
           )}
-        </nav>
-        {info?.install && (route.page === "home" || route.page === "install") && (
-          <Link to="/install" className="install" aria-current={route.page === "install" ? "page" : undefined}>
-            Install the CLI
-          </Link>
-        )}
-        <SearchBox value={query} onChange={onQuery} />
-        <LookMenu />
-        <span className={`connection ${connection}`} role="status" aria-label={connectionText[connection]} title={connectionText[connection]}>
-          {connection !== "live" && connectionText[connection]}
-        </span>
+          <SearchBox value={query} onChange={onQuery} />
+          <LookMenu />
+          <span className={`connection ${connection}`} role="status" aria-label={connectionText[connection]} title={connectionText[connection]}>
+            {connection !== "live" && connectionText[connection]}
+          </span>
+        </div>
       </header>
       <main className="layout" data-page={page}>
         {all && all.length > 0 && inProject && (

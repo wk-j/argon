@@ -164,8 +164,8 @@ captured them. They are never sent to the server.
 
 ## Web UI
 
-A page is about one project and never mixes in another: its sessions, its search results, its counts. Only the list at
-`/` names every project, and it shows no more than their totals; with a single project, `/` is that project.
+A page is about one project and never mixes in another: its sessions, its search results, its counts. Only `/` names
+every project, each on a card with no more than its totals; with a single project, `/` is that project.
 
 - **Project**: the endpoints and requests of all its sessions together, laid out like a session.
 - **Session**: what one task sent requests to, and how each endpoint did over time. An endpoint is a method and a path
@@ -177,7 +177,8 @@ A page is about one project and never mixes in another: its sessions, its search
 
 The page has no boxes. It has three surfaces, each lighter than the one it lies on: the desk, a sheet, and what was
 opened on the sheet. A chosen row has the colour of the surface it opened and runs into it, so project, session,
-endpoint and requests read as one shape. The style is H in [ui/](ui/), with less text: the page says each thing once,
+endpoint and requests read as one shape. The top bar is the top of the sheet, not a strip above it, and has the facts of
+the open session. The style is H in [ui/](ui/) with the top bar of J, and with less text: the page says each thing once,
 and in lists only what is out of the ordinary. The rest is in the title of a row and on the page of a request.
 
 There are five themes, each for light and dark: Paper, Slate, Moss, Plum and Contrast. The button beside the search

@@ -58,23 +58,19 @@ export function Projects({ sessions, query }: { sessions?: Session[]; query: str
   if (projects.size === 0) return <Notice title={`Nothing matches “${query}”`} />;
   return (
     <nav className="projects" aria-label="Projects">
-      <header className="project-row titles">
-        <h1>Projects</h1>
-        <span aria-hidden="true">Requests</span>
-        <span aria-hidden="true">{sessions.some((s) => s.failed) && "Failed"}</span>
-        <span aria-hidden="true">Last used</span>
-      </header>
+      <h1>Projects</h1>
       <ul>
         {[...projects].map(([name, list]) => {
           const all = { ...tally(list), last_at: list[0]!.last_at };
           const words = inWords(`${name}, ${plural(list.length, "session")}`, all);
+          const note = notable(all);
           return (
             <li key={name}>
-              <Link to={projectPath(name)} className="project-row" aria-label={words} title={words}>
+              <Link to={projectPath(name)} className="project" aria-label={words} title={words}>
                 <strong>{name}</strong>
-                <span>{count(all.total)}</span>
-                <strong className="fail">{all.failed > 0 && count(all.failed)}</strong>
                 <span>{ago(all.last_at, now)}</span>
+                <span>{plural(all.total, "request")}</span>
+                {note && <strong className={note.tone}>{note.text}</strong>}
               </Link>
             </li>
           );
@@ -140,6 +136,11 @@ export function ProjectPage({ project, sessions, query }: { project: string; ses
 }
 
 export function SessionPage({ session, query }: { session: Session; query: string }) {
+  return <Breakdown project={session.project} session={session} envs={session.envs} query={query} />;
+}
+
+/** What the top bar says of the open session, and what can be done with it. */
+export function SessionHead({ session }: { session: Session }) {
   const [actionError, setActionError] = useState("");
   const act = (path: string, init: RequestInit) => {
     setActionError("");
@@ -149,54 +150,47 @@ export function SessionPage({ session, query }: { session: Session; query: strin
     });
   };
   return (
-    <div className="session">
-      <header className="page-head">
-        <div>
-          <h1>{session.title}</h1>
-          <p>
-            {[
-              session.agent,
-              session.machine,
-              session.envs.join(", "),
-              `${dateTime(session.started_at)}${session.total > 1 ? `, for ${duration(session.last_at - session.started_at)}` : ""}`,
-            ]
-              .filter(Boolean)
-              .join("  ·  ")}
-          </p>
-        </div>
-        <div className="actions">
-          <button
-            type="button"
-            aria-pressed={session.pinned}
-            title="Pinned sessions are never deleted by age"
-            onClick={() =>
-              void act(`/api/sessions/${session.id}/pin`, { method: "POST", body: JSON.stringify({ pinned: !session.pinned }) }).catch(
-                () => {},
-              )
-            }
-          >
-            {session.pinned ? "Unpin" : "Pin"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (!confirm(`Delete “${session.title}” and its ${plural(session.total, "request")}? This cannot be undone.`)) return;
-              act(`/api/sessions/${session.id}`, { method: "DELETE" }).then(
-                () => navigate(projectPath(session.project)),
-                () => {},
-              );
-            }}
-          >
-            Delete
-          </button>
-        </div>
-        {actionError && (
-          <p className="error" role="alert">
-            {actionError}
-          </p>
-        )}
-      </header>
-      <Breakdown project={session.project} session={session} envs={session.envs} query={query} />
+    <div className="session-head">
+      <h1>{session.title}</h1>
+      <p className="facts">
+        {[
+          session.agent,
+          session.machine,
+          session.envs.join(", "),
+          `${dateTime(session.started_at)}${session.total > 1 ? `, for ${duration(session.last_at - session.started_at)}` : ""}`,
+        ]
+          .filter(Boolean)
+          .join("  ·  ")}
+      </p>
+      <button
+        type="button"
+        aria-pressed={session.pinned}
+        title="Pinned sessions are never deleted by age"
+        onClick={() =>
+          void act(`/api/sessions/${session.id}/pin`, { method: "POST", body: JSON.stringify({ pinned: !session.pinned }) }).catch(
+            () => {},
+          )
+        }
+      >
+        {session.pinned ? "Unpin" : "Pin"}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          if (!confirm(`Delete “${session.title}” and its ${plural(session.total, "request")}? This cannot be undone.`)) return;
+          act(`/api/sessions/${session.id}`, { method: "DELETE" }).then(
+            () => navigate(projectPath(session.project)),
+            () => {},
+          );
+        }}
+      >
+        Delete
+      </button>
+      {actionError && (
+        <p className="error" role="alert">
+          {actionError}
+        </p>
+      )}
     </div>
   );
 }
