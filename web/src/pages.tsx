@@ -19,7 +19,10 @@ export function Sessions({ project, all, listed, current }: SessionsProps) {
   const now = useNow(30_000);
   const list = useRef<HTMLUListElement>(null);
   // The chosen row is the title of the page, so it must be in view when the page opens.
-  useEffect(() => list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }), [current]);
+  useEffect(() => {
+    // Nothing may be returned: scrollIntoView gives a promise in Chrome, which React would call as the effect's cleanup.
+    list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+  }, [current]);
   const row = (key: number | "all", to: string, title: string, counts: Tally & { last_at: number }, pinned = false) => {
     const note = notable(counts);
     return (
