@@ -1,0 +1,13 @@
+# Only what the Dockerfile copies.
+*
+!go.mod
+!go.sum
+!cmd
+!internal
+!scripts/build-cli.sh
+!web
+
+web/node_modules
+web/dist
+**/*_test.go
+**/.DS_Store

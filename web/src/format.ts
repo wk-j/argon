@@ -1,0 +1,81 @@
+import type { Exchange, Outcome, Session } from "./api";
+
+const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short" });
+
+export const time = (ms: number) => clock.format(ms);
+
+export const dateTime = (ms: number) =>
+  new Date(ms).toDateString() === new Date().toDateString() ? time(ms) : `${day.format(ms)} ${time(ms)}`;
+
+export function ago(ms: number, now: number) {
+  const minutes = Math.floor((now - ms) / 60_000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`;
+  return minutes < 6 * 24 * 60 ? weekday.format(ms) : day.format(ms);
+}
+
+export function duration(ms: number) {
+  if (ms < 1000) return `${ms} ms`;
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`;
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 60) return `${minutes}m ${Math.floor((ms % 60_000) / 1000)}s`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours}h ${minutes % 60}m` : `${Math.floor(hours / 24)} days`;
+}
+
+export function bytes(n: number) {
+  if (n < 1024) return `${n} bytes`;
+  return n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** The path and query of a URL, which is what tells requests in a session apart. */
+export function target(url: string) {
+  const rest = url.replace(/^https?:\/\/[^/?#]*/, "");
+  return rest.startsWith("/") ? rest : `/${rest}`;
+}
+
+const statusNames: Record<number, string> = {
+  200: "OK", 201: "Created", 202: "Accepted", 204: "No Content", 301: "Moved", 302: "Found", 303: "See Other",
+  304: "Not Modified", 307: "Temporary Redirect", 308: "Permanent Redirect", 400: "Bad Request", 401: "Unauthorized",
+  403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 409: "Conflict", 410: "Gone", 413: "Too Large",
+  415: "Unsupported Media Type", 422: "Unprocessable Content", 429: "Too Many Requests", 500: "Internal Server Error",
+  502: "Bad Gateway", 503: "Service Unavailable", 504: "Gateway Timeout",
+};
+
+/** What came back, in a word or two. */
+export function result(e: Pick<Exchange, "outcome"> & { status?: number; state?: string }, long = false) {
+  if (e.outcome === "sending") return "Sending";
+  if (e.outcome === "blocked") return "Not sent";
+  if (e.status) {
+    const name = long ? statusNames[e.status] : undefined;
+    return name ? `${e.status} ${name}` : String(e.status);
+  }
+  return e.state === "interrupted" ? "Interrupted" : "No response";
+}
+
+export type Tone = "pass" | "fail" | "quiet" | "blocked" | "running";
+
+export const tones: Record<Outcome, Tone> = {
+  passed: "pass",
+  failed: "fail",
+  no_response: "quiet",
+  blocked: "blocked",
+  sending: "running",
+};
+
+export function summary(s: Session): { text: string; tone?: Tone } {
+  const total = plural(s.total, "request");
+  if (s.sending) return { text: `${total} · sending`, tone: "running" };
+  if (s.failed) return { text: `${total} · ${s.failed} failed`, tone: "fail" };
+  if (s.no_response) return { text: `${total} · ${s.no_response} no response`, tone: "quiet" };
+  if (s.blocked) return { text: `${total} · ${s.blocked} blocked`, tone: "blocked" };
+  return { text: s.total ? `${total} · all passed` : "no requests" };
+}
+
+export const forAgent = (e: Exchange) =>
+  `Look at argon request #${e.id}, ${e.method} ${target(e.url)}: "${e.why}". Run: argon show ${e.id}`;

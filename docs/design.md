@@ -1,0 +1,228 @@
+# argon design
+
+argon is a REST client that coding agents drive. The agent sends every request from the command line; argon
+records each request and response in SQLite; a person watches, searches and compares them in a browser. The record is
+kept on a server that all of the person's machines share, or on one machine.
+
+## Goals
+
+- Every request sent through argon is recorded, including ones that time out, fail or are blocked.
+- The person can see what was sent, what came back and why the agent sent it, live.
+- Secret values never reach the database, the browser or the agent's output.
+- Requests and their checks can be kept as [Hurl](https://hurl.dev) files.
+
+## Non-goals
+
+- Composing or sending requests from the browser. There is no Send button.
+- Asking a person to approve requests. Agents send without waiting, production included.
+- Capturing traffic argon did not send (it is not a proxy).
+- Containing a hostile agent. See [Threat model](#threat-model).
+- Sending requests from the server. They leave from the machine the agent works on.
+- WebSocket and gRPC.
+
+## Overview
+
+One Go program is the CLI, the server and the page, a React app embedded in it.
+
+```mermaid
+flowchart LR
+  A[Coding agent] -->|argon send, run, replay| C[argon CLI]
+  C -->|2. send| S[API]
+  S -->|3. response| C
+  C -->|1. begin, 4. finish, redacted| T[Tailscale Serve]
+  B[Browser] --> T
+  T -->|names the person| W[argon serve]
+  W --> D[(SQLite)]
+```
+
+`argon connect URL` makes the CLI keep the history on a server. After `argon connect local` it writes to a database on
+its own machine instead, and `argon serve` shows that one. The runner does not know the difference: both are a
+`store.History`.
+
+| Package | Role |
+|---|---|
+| `cmd/argon` | Commands, output for agents, connect, skill, update |
+| `internal/config` | `argon.toml`, host rules, limits |
+| `internal/hurl` | Reads, evaluates and writes the Hurl format; never touches the network |
+| `internal/runner` | Sends entries and records them; the only code that sends |
+| `internal/redact` | Removes secret values |
+| `internal/store` | SQLite, and the `History` interface |
+| `internal/remote` | The same history on a server |
+| `internal/compare` | Diff of two exchanges, for the CLI and the browser |
+| `internal/server` | API for the CLI and the browser, the page, and the CLI's downloads |
+| `web` | React app |
+
+## Life of a request
+
+1. Read `argon.toml`, resolve `{{names}}`, and build the final request.
+2. Record the exchange, redacted, before sending it. If that fails, for example because the server cannot be reached,
+   nothing is sent.
+3. If the host does not belong to the environment, mark it `blocked` and stop.
+4. Send, and read the response.
+5. Run captures and checks on the real response, redact it, and record the result. When a server does not take it after
+   four tries, argon tells the agent that the request was sent and which status came back, so it is not sent twice.
+6. Print the redacted result.
+
+States: `sending`, then `done`, `failed` (DNS, TLS, timeout) or `interrupted` (argon stopped); or `blocked`. A request
+whose argon was killed is marked `interrupted` once the time it was allowed has passed, or at once when its process
+was on the same machine as the database. A late result still counts.
+
+`--location` follows redirects; without it a redirect is just a response, as in Hurl and curl. argon follows them
+itself: each hop is an exchange of its own, linked to the one before, and passes the host rule again.
+Credentials are dropped when the origin changes.
+
+## Hurl
+
+One request is one Hurl entry everywhere. `argon send` builds an entry from its flags, `argon run` reads entries
+from files, and each exchange stores its entry as Hurl text, which `replay` sends again and `export` prints. So
+`--expect` and `--capture` use Hurl's own syntax.
+
+argon reads the format but does not run the `hurl` program, because each request, retry and redirect must be
+recorded and checked against the host rule before it is sent.
+
+- The comment above an entry is its reason, shown to the person like `--why`.
+- The entries of a file share cookies, and a run stops at the first failure.
+- **Supported:** every request and response section; JSON, XML, GraphQL, multiline, base64, hex and file
+  bodies; captures with `redact`; all predicates; most filters; RFC 9535 JSONPath; the options `location`,
+  `max-redirs`, `max-time`, `delay`, `retry`, `retry-interval`, `insecure`, `skip`, `variable`, `header`, `user`.
+- **Not supported:** XPath, certificate and IP queries, date formats other than `%+`, and the remaining options.
+  They are errors with a line number, raised before the first request of the run.
+- An environment variable is available as `{{NAME}}` and always treated as a secret. In Hurl, pass it with
+  `--secret NAME=...`.
+
+## Command line
+
+`argon help` is the reference. Points that matter to the design:
+
+- `--why` and `--session` are required. They are what makes the history readable to a person.
+- Output holds at most 8 KB of a body and says how to get the rest, so a large response does not fill the
+  agent's context.
+- Exit status: 0 every check passed (a 4xx or 5xx is still 0 unless a check rejects it), 1 a check failed,
+  2 wrong usage or configuration, or the history could not be written, 3 no response, 4 blocked.
+- `argon skill` has the commands and flags of `rex skill`. It installs a stub that sends the agent to
+  `argon skill show`, so updating argon updates what agents are told.
+
+## Project configuration
+
+`argon.toml` sits at the repository root and is committed. It never holds a secret value.
+
+```toml
+project = "shop-api"
+redact = ["$.user.national_id"]
+
+[env.dev]
+hosts = ["localhost:8080", "dev.shop.example"]
+vars = { base = "http://localhost:8080" }
+
+[env.prod]
+hosts = ["api.shop.example"]
+vars = { base = "https://api.shop.example" }
+```
+
+- A request may go only to the hosts of its environment. `--env` is required when there are several, so
+  production is never the default by accident.
+- A host may appear in one environment only; argon rejects the file otherwise.
+- A host without a port means ports 80 and 443.
+
+## Data
+
+SQLite in WAL mode, `argon.db`, mode 0600, shared by all projects. The server keeps it in its `/data` volume; a machine
+of its own keeps it in `argon` in the user's configuration directory (`~/Library/Application Support` on macOS).
+`ARGON_HOME` moves it. The schema is in `internal/store/store.go`: `sessions`, `exchanges`, `checks`, and `bodies`,
+which stores equal bodies once.
+
+- A project is its name in `argon.toml`, so worktrees and machines share its history.
+- A session belongs to a title in one directory on one machine, so two agents with the same idea for a name do not mix.
+
+- Bodies are stored decompressed, up to 10 MB each. The real size and the cut stay visible.
+- Exchanges older than 30 days are deleted, except in pinned sessions.
+- `config.toml` in the same directory changes both: `max_body_mb` where requests are sent, `keep_days` where the
+  history is.
+
+## Secrets
+
+An agent refers to a secret by name: `--bearer NAME` or `{{NAME}}`. The CLI replaces, with `[REDACTED:NAME]`, before
+anything leaves the machine for the server:
+
+1. The value of every environment variable the request used, and every value captured with `redact`, wherever it
+   occurs in a URL, header, body, check or error. Raw, URL-encoded, JSON-escaped and Base64 forms are matched.
+2. The values of `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and `X-Api-Key`.
+3. The JSON paths under `redact`, and fields named like `access_token`, `refresh_token`, `id_token`, `password`
+   and `client_secret` at any depth. Form fields and query parameters also hide `token`, `api_key` and `secret`.
+
+Values found by 2 and 3 are then hidden everywhere else in the same exchange. A body is redacted before it is cut,
+so a secret on the edge is not left in half. A secret in any other field is not recognised unless it is listed
+under `redact`.
+
+`ta run` from [tantalum](https://github.com/wk-j/tantalum) supplies the environment variables. It redacts only what
+a command prints, not files it writes, which is why argon redacts for itself.
+
+A request that held a secret typed as text keeps only the mark, so it cannot be replayed; argon says so.
+
+Captured values must outlive one command. They are kept for 24 hours in `captures.json`, mode 0600, on the machine that
+captured them. They are never sent to the server.
+
+## Web UI
+
+- **Session**: the requests of one task in order. The agent's reason is the headline; the latest request and recent
+  failures are open.
+- **Request**: headers, bodies, checks, timing, and the request as Hurl.
+- **Compare**: every try of the same request, and what changed between two of them.
+
+The page can pin and delete sessions; it changes nothing else. Bodies are always shown as text, never HTML, under a
+strict content security policy. The server polls `PRAGMA data_version`, which also sees what other processes write,
+and tells the page to reload.
+
+The first designs are in [ui/](ui/); option B became the session page, A the request page and C the compare page.
+They show an approval bar, which was dropped.
+
+## Who may use a server
+
+**On a tailnet** (`argon serve --tailnet URL`) Tailscale Serve is the only way in. It names the person behind each
+request in `Tailscale-User-Login`, and `--users` limits which people may use argon. Any other container or port that
+reached the server could claim to be anyone, so none may.
+
+**On one machine** `argon serve` listens on loopback only, and each run has a new 256-bit token, carried in the URL
+fragment.
+
+In both cases a foreign `Host`, `Origin` or `Sec-Fetch-Site` header is rejected. On a tailnet that matters more, since
+the person's browser is trusted without a token and any site it visits could otherwise use that.
+
+## Installing and updating
+
+The image holds the CLI for macOS and Linux on both architectures. The server offers them under `/cli/`, and
+`/install.sh` with its own address filled in; the installer ends with `argon connect` to that address. `argon update`
+installs whatever version the server has, newer or older, because the two speak one API. The version ends in a hash of
+the sources, so each changed deploy is an update.
+
+Both check the SHA-256, start the new program once, and only then rename it into place, so a failed update leaves the
+old one working.
+
+## Threat model
+
+Protects against mistakes: a request to a host of another environment, and secrets leaking into history,
+transcripts or the browser.
+
+Does **not** protect against:
+
+- A wrong request to the right host. Nothing asks before a `DELETE` in production.
+- A hostile agent. It runs as the same user, so it can call `curl`, edit `argon.toml`, read the captures file, or call
+  the server's API as that person.
+- Someone with access to the server's host, who can read its database. It holds API data, though not the secrets argon
+  recognised.
+
+The skill tells agents to use argon for all HTTP calls. Denying `curl` and `wget` in the agent's own permission
+rules makes that firmer; argon cannot enforce it.
+
+## Decisions
+
+| Decision | Alternative | Reason |
+|---|---|---|
+| argon sends HTTP itself | Run the `hurl` program | Each request, retry and redirect is recorded and checked before it is sent |
+| Hurl as the format | A format of our own | Readable in git, already has checks and captures, other tools can run it |
+| No approval step | Approve writes to production | The person wants agents to work without waiting |
+| CLI | MCP server | Any agent with a shell can use it, and it composes with `ta run` |
+| A shared server that only records | A server that sends | Agents test APIs on their own machine's `localhost` |
+| Refuse to send when the server is down | Record locally, send later | One order of events and one set of IDs; the user can choose `argon connect local` |
+| SQLite outside the repository | Files in each project | Search, parallel writers, live reading; cannot be committed by accident |
+| Go without cgo | Rust | One image builds the program for every platform |
