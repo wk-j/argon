@@ -4,7 +4,7 @@ import { type Exchange, type Info, type Session, takeToken } from "./api";
 import { projectPath } from "./format";
 import { navigate, useApi, useLive, usePath, Version } from "./hooks";
 import { ComparePage, InstallPage, ProjectPage, Projects, RequestPage, SessionPage, Sessions } from "./pages";
-import { Link, Loading, Notice, SearchBox } from "./ui";
+import { Icon, Link, Loading, Notice, SearchBox } from "./ui";
 import "./tokens.css";
 import "./styles.css";
 
@@ -39,7 +39,7 @@ function App() {
   const route = parse(usePath());
   if (denied)
     return (
-      <main className="alone panel">
+      <main className="alone">
         {denied.status === 401 ? (
           <Notice title="Open the URL that argon serve printed">
             <p>It changes each time argon serve starts, and this tab does not have the current one.</p>
@@ -78,22 +78,20 @@ function Shell(props: { route: Route; query: string; onQuery: (q: string) => voi
   const inProject = page === "project" || page === "session" || page === "request" || page === "compare";
 
   let content;
-  if (route.page === "unknown") content = <section className="panel"><Notice title="There is no such page" /></section>;
+  if (route.page === "unknown") content = <Notice title="There is no such page" />;
   else if (route.page === "install") content = <InstallPage info={info} />;
   else if (route.page === "request") content = <RequestPage key={route.id} id={route.id} />;
   else if (route.page === "compare") content = <ComparePage a={route.a} b={route.b} />;
-  else if (!all) content = <section className="panel">{error ? <Notice title={error.message} /> : <Loading />}</section>;
+  else if (!all) content = error ? <Notice title={error.message} /> : <Loading />;
   else if (all.length === 0) content = <InstallPage info={info} first />;
   else if (page === "home") content = <Projects sessions={query ? matches : all} query={query} />;
   else if (project && own.length > 0 && page === "project") content = <ProjectPage key={`${project} ${query}`} project={project} sessions={own} query={query} />;
   else if (session) content = <SessionPage key={`${session.id} ${query}`} session={session} query={query} />;
   else
     content = (
-      <section className="panel">
-        <Notice title={page === "project" ? `Nothing is recorded for project “${project}”` : "This session is no longer in the history"}>
-          <Link to="/">All projects</Link>
-        </Notice>
-      </section>
+      <Notice title={page === "project" ? `Nothing is recorded for project “${project}”` : "This session is no longer in the history"}>
+        <Link to="/">All projects</Link>
+      </Notice>
     );
 
   return (
@@ -125,15 +123,16 @@ function Shell(props: { route: Route; query: string; onQuery: (q: string) => voi
       </header>
       <main className="layout" data-page={page}>
         {all && all.length > 0 && inProject && (
-          <nav className="panel sidebar" aria-label="Sessions">
+          <nav className="sidebar" aria-label="Sessions">
             {projects.length > 1 && project && own.length > 0 && (
               <label className="picker">
-                Project
+                <span>Project</span>
                 <select value={project} onChange={(event) => navigate(projectPath(event.target.value))}>
                   {projects.map((name) => (
                     <option key={name}>{name}</option>
                   ))}
                 </select>
+                <Icon name="chevron" />
               </label>
             )}
             <header className="list-head">

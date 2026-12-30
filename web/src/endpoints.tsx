@@ -57,10 +57,10 @@ const levels = [
 /** Results over time. Worse is taller, so colour is not the only sign. */
 function Trend({ parts }: { parts: number[] }) {
   return (
-    <svg className="trend" viewBox="0 0 72 14" width="72" height="14" aria-hidden="true">
+    <svg className="trend" viewBox="0 0 96 14" width="96" height="14" aria-hidden="true">
       {parts.map((part, i) => {
         const { tone, height } = levels[part] ?? levels[0]!;
-        return <rect key={i} className={tone} x={i * 3} y={14 - height} width="2" height={height} />;
+        return <rect key={i} className={tone} x={i * 4} y={14 - height} width="2.6" height={height} rx={Math.min(1.3, height / 2)} />;
       })}
     </svg>
   );
@@ -116,7 +116,7 @@ export function Endpoints({ list, picked, searching }: { list: Endpoint[]; picke
     </li>
   );
   return (
-    <nav className="panel endpoints" aria-label="Endpoints">
+    <nav className="endpoints" aria-label="Endpoints">
       <header className="list-head">
         <h2>
           Endpoints <span>{count(list.length)}</span>

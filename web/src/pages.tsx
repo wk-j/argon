@@ -51,16 +51,16 @@ export function Sessions({ project, all, listed, current }: SessionsProps) {
 /** The projects to choose from. Nothing of what is in them is shown here. */
 export function Projects({ sessions, query }: { sessions?: Session[]; query: string }) {
   const now = useNow(30_000);
-  if (!sessions) return <section className="panel"><Loading /></section>;
+  if (!sessions) return <Loading />;
   const projects = new Map<string, Session[]>(); // latest used first, as the sessions are
   for (const s of sessions) {
     const list = projects.get(s.project);
     if (list) list.push(s);
     else projects.set(s.project, [s]);
   }
-  if (projects.size === 0) return <section className="panel"><Notice title={`Nothing matches “${query}”`} /></section>;
+  if (projects.size === 0) return <Notice title={`Nothing matches “${query}”`} />;
   return (
-    <nav className="panel projects" aria-label="Projects">
+    <nav className="projects" aria-label="Projects">
       <header className="list-head">
         <h2>Projects</h2>
         {query && <span>{count(projects.size)} with a match</span>}
@@ -111,7 +111,7 @@ const sample = `argon send GET http://localhost:8080/health \\
 /** How to get the CLI from this server and give it to agents. */
 export function InstallPage({ info, first }: { info?: Info; first?: boolean }) {
   return (
-    <section className="panel">
+    <section>
       <Notice title={first ? "No requests yet" : "Install the argon CLI"}>
         <p>{first ? "Requests appear here as your coding agents send them." : "Coding agents send requests with it, and they appear here."}</p>
         {info?.install && (
@@ -146,14 +146,17 @@ function Failure({ error }: { error: Error }) {
 const pageSize = 100;
 const maxShown = 10_000; // the server gives no more
 
-const Results = ({ of }: { of: Tally }) => (
-  <>
-    {of.passed > 0 && <Pill tone="pass">{count(of.passed)} passed</Pill>}
-    {of.failed > 0 && <Pill tone="fail">{count(of.failed)} failed</Pill>}
-    {of.no_response > 0 && <Pill tone="quiet">{count(of.no_response)} no response</Pill>}
-    {of.blocked > 0 && <Pill tone="blocked">{count(of.blocked)} blocked</Pill>}
-  </>
-);
+const outcomes = [["passed", "passed"], ["failed", "failed"], ["no_response", "no response"], ["blocked", "blocked"]] as const;
+
+const Results = ({ of }: { of: Tally }) =>
+  outcomes.map(
+    ([key, label]) =>
+      of[key] > 0 && (
+        <span key={key} className="stat">
+          <strong className={tones[key]}>{count(of[key])}</strong> {label}
+        </span>
+      ),
+  );
 
 /** One project: what all its sessions sent requests to. */
 export function ProjectPage({ project, sessions, query }: { project: string; sessions: Session[]; query: string }) {
@@ -161,7 +164,7 @@ export function ProjectPage({ project, sessions, query }: { project: string; ses
   const envs = [...new Set(sessions.flatMap((s) => s.envs))].sort();
   return (
     <div className="session">
-      <header className="panel page-head">
+      <header className="page-head">
         <div>
           <h1>{project}</h1>
           <p>
@@ -190,7 +193,7 @@ export function SessionPage({ session, query }: { session: Session; query: strin
   };
   return (
     <div className="session">
-      <header className="panel page-head">
+      <header className="page-head">
         <div>
           <h1>{session.title}</h1>
           <p>
@@ -259,18 +262,8 @@ function Breakdown(scope: Scope) {
   const { data: endpoints, error } = useApi<Endpoint[]>(`/api/endpoints?${new URLSearchParams(scopeQuery(scope))}`);
   const name = useSearch().get("endpoint");
   const picked = endpoints?.find((e) => nameOf(e) === name);
-  if (!endpoints || endpoints.length === 0)
-    return (
-      <section className="panel">
-        {error ? (
-          <Failure error={error} />
-        ) : !endpoints ? (
-          <Loading />
-        ) : (
-          <Notice title={scope.query ? `Nothing here matches “${scope.query}”` : "No requests here"} />
-        )}
-      </section>
-    );
+  if (!endpoints) return error ? <Failure error={error} /> : <Loading />;
+  if (endpoints.length === 0) return <Notice title={scope.query ? `Nothing here matches “${scope.query}”` : "No requests here"} />;
   return (
     <div className="by-endpoint" data-picked={picked ? "" : undefined}>
       <Endpoints list={endpoints} picked={picked} searching={scope.query !== ""} />
@@ -313,7 +306,7 @@ function Requests({ scope, endpoint, counts, among }: RequestsProps) {
 
   const to = (key: string) => `?${new URLSearchParams({ ...(endpoint && { endpoint: nameOf(endpoint) }), result: key })}`;
   return (
-    <section className="panel picked">
+    <section className="opened">
       <header className="picked-head">
         {endpoint && (
           <Link to={location.pathname} className="back">
@@ -341,18 +334,20 @@ function Requests({ scope, endpoint, counts, among }: RequestsProps) {
               ? `Last failed ${dateTime(endpoint.last_failed_at)}, ${count(endpoint.passed_since)} passed since`
               : `${plural(endpoint.total, "request")}, none failed`}
         </p>
-        <div className="segments">
-          {[...results, ["all", "All"] as const].map(([key, label]) => (
-            <Link
-              key={key}
-              to={to(key)}
-              className="button"
-              aria-current={key === chosen ? "true" : undefined}
-              onClickCapture={() => setPages(1)}
-            >
-              {label} {count(key === "all" ? counts.total : counts[key])}
-            </Link>
-          ))}
+        <div>
+          <div className="segments">
+            {[...results, ["all", "All"] as const].map(([key, label]) => (
+              <Link
+                key={key}
+                to={to(key)}
+                className="button"
+                aria-current={key === chosen ? "true" : undefined}
+                onClickCapture={() => setPages(1)}
+              >
+                {label} {count(key === "all" ? counts.total : counts[key])}
+              </Link>
+            ))}
+          </div>
           <span>newest first</span>
         </div>
       </header>
@@ -464,19 +459,21 @@ function StepBody({ id }: { id: number }) {
   const other = neighbour(e);
   return (
     <div className="step-body">
-      {e.error && <p className={`error ${tones[e.outcome]}`}>{e.error}</p>}
-      {e.checks.length > 0 && <Checks checks={e.checks} />}
-      <div className="pair">
-        <div className="well">
-          <h3>Sent</h3>
-          <BodyText body={e.request_body} empty="No body" />
-        </div>
-        {e.status !== undefined && (
+      <div className="block">
+        {e.error && <p className={`error ${tones[e.outcome]}`}>{e.error}</p>}
+        {e.checks.length > 0 && <Checks checks={e.checks} />}
+        <div className="pair">
           <div className="well">
-            <h3>Received</h3>
-            <BodyText body={e.response_body} empty="Empty body" />
+            <h3>Sent</h3>
+            <BodyText body={e.request_body} empty="No body" />
           </div>
-        )}
+          {e.status !== undefined && (
+            <div className="well">
+              <h3>Received</h3>
+              <BodyText body={e.response_body} empty="Empty body" />
+            </div>
+          )}
+        </div>
       </div>
       <div className="step-links">
         <Link to={`/request/${e.id}`}>All details of #{e.id}</Link>
@@ -498,12 +495,12 @@ const comparePath = (a: { id: number }, b: { id: number }) => `/compare/${Math.m
 export function RequestPage({ id }: { id: number }) {
   const { data: e, error } = useApi<Detail>(`/api/exchanges/${id}`);
   const { data: siblings } = useApi<{ exchanges: Exchange[] }>(e ? `/api/exchanges?session=${e.session_id}&limit=${pageSize}` : null);
-  if (!e) return <section className="panel">{error ? <Failure error={error} /> : <Loading />}</section>;
+  if (!e) return error ? <Failure error={error} /> : <Loading />;
   const other = neighbour(e);
   const failed = e.checks.filter((c) => !c.passed).length;
   return (
     <div className="with-list">
-      <nav className="panel requests" aria-label="Requests in this session">
+      <nav className="requests" aria-label="Requests in this session">
         <header className="list-head">
           <h2>Requests</h2>
           <span>newest first</span>
@@ -524,7 +521,7 @@ export function RequestPage({ id }: { id: number }) {
           ))}
         </ul>
       </nav>
-      <article className="panel">
+      <article className="opened">
         <header className="page-head">
           <div>
             <h1>{e.why}</h1>
@@ -650,12 +647,12 @@ function Diff({ lines, title, empty }: { lines: Line[]; title: string; empty: st
 export function ComparePage({ a, b }: { a: number; b: number }) {
   const { data, error } = useApi<Comparison>(`/api/compare/${a}/${b}`);
   const { data: detail } = useApi<Detail>(`/api/exchanges/${b}`);
-  if (!data) return <section className="panel">{error ? <Failure error={error} /> : <Loading />}</section>;
+  if (!data) return error ? <Failure error={error} /> : <Loading />;
   const fixed = data.a.outcome === "failed" && data.b.outcome === "passed";
   const broke = data.a.outcome === "passed" && data.b.outcome === "failed";
   return (
     <div className="with-list">
-      <nav className="panel requests" aria-label="Every try of this request">
+      <nav className="requests" aria-label="Every try of this request">
         <header className="list-head">
           <h2>Every try</h2>
           <span>oldest first</span>
@@ -677,7 +674,7 @@ export function ComparePage({ a, b }: { a: number; b: number }) {
           })}
         </ul>
       </nav>
-      <article className="panel">
+      <article className="opened">
         <header className="page-head">
           <div>
             <h1 className="target">

@@ -175,6 +175,10 @@ A page is about one project and never mixes in another: its sessions, its search
 - **Request**: headers, bodies, checks, timing, and the request as Hurl.
 - **Compare**: every try of the same request, and what changed between two of them.
 
+The page has no boxes. It has three surfaces, each lighter than the one it lies on: the desk, a sheet, and what was
+opened on the sheet. A chosen row has the colour of the surface it opened and runs into it, so project, session,
+endpoint and requests read as one shape. The style is H in [ui/](ui/).
+
 The page can pin and delete sessions; it changes nothing else. Bodies are always shown as text, never HTML, under a
 strict content security policy. The server polls `PRAGMA data_version`, which also sees what other processes write,
 and tells the page to reload.
