@@ -91,6 +91,39 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
 .search:focus-within { outline: 2px solid var(--color-status-running-line); }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--color-text-primary); font: inherit; }
 .search input::placeholder { color: var(--color-text-secondary); opacity: 1; }
+.top .icon-button { background: none; }
+.top .icon-button:hover { background: var(--color-bg-neutral); }
+#look {
+  inset: calc(var(--top) - 6px) 20px auto auto;
+  width: 220px;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--opened);
+  color: inherit;
+  box-shadow: 0 6px 28px var(--color-shadow-lift);
+}
+#look label { position: relative; display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; text-transform: capitalize; cursor: pointer; }
+#look label:has(:checked) { background: var(--color-status-running-bg); color: var(--color-status-running-text); }
+#look label:has(:focus-visible) { outline: 2px solid var(--color-status-running-line); }
+#look input { position: absolute; opacity: 0; }
+#look .segments > label { flex: 1; justify-content: center; padding: 5px 0; border-radius: 14px; }
+.themes { margin-top: 10px; }
+.themes > label { padding: 6px 8px; border-radius: 12px; }
+.themes > label:hover:not(:has(:checked)) { background: var(--color-bg-neutral); }
+/* The desk, what was opened on it, and the colour of what is chosen */
+.swatch {
+  display: grid;
+  place-items: center end;
+  width: 40px;
+  height: 24px;
+  padding-right: 6px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--color-bg-canvas) 45%, var(--color-bg-surface) 45%);
+  box-shadow: 0 0 0 1px var(--color-border-default);
+}
+.swatch::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--color-status-running-line); }
 .connection { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; color: var(--color-status-quiet-text); }
 .connection::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .connection.live { color: var(--color-status-pass-text); }

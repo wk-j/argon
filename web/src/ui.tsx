@@ -13,6 +13,7 @@ const icons: Record<string, string> = {
   pin: "M8 14v-4M4 10h8l-1.5-3V3h-5v4z",
   chevron: "M6 4l4 4-4 4",
   copy: "M6 6h7.5v7.5H6zM3 10V2.5h7.5",
+  theme: "M8 2.5a5.5 5.5 0 1 0 .01 0M8 2.5v11M8.5 5.2h3.6M8.5 8h4.6M8.5 10.8h3.6",
 };
 
 export function Icon({ name, size = 14 }: { name: string; size?: number }) {

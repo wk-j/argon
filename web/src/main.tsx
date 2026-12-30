@@ -3,9 +3,10 @@ import { createRoot } from "react-dom/client";
 import { type Exchange, type Info, type Session, takeToken } from "./api";
 import { plural, projectPath } from "./format";
 import { navigate, useApi, useLive, usePath, Version } from "./hooks";
+import { LookMenu } from "./look";
 import { ComparePage, InstallPage, ProjectPage, Projects, RequestPage, SessionPage, Sessions } from "./pages";
 import { Icon, Link, Loading, Notice, SearchBox } from "./ui";
-import "./tokens.css";
+import "./themes.css";
 import "./styles.css";
 
 type Route =
@@ -119,6 +120,7 @@ function Shell(props: { route: Route; query: string; onQuery: (q: string) => voi
           </Link>
         )}
         <SearchBox value={query} onChange={onQuery} />
+        <LookMenu />
         <span className={`connection ${connection}`} role="status" aria-label={connectionText[connection]} title={connectionText[connection]}>
           {connection !== "live" && connectionText[connection]}
         </span>
