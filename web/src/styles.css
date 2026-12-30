@@ -248,7 +248,8 @@ details[open].part > summary { margin-bottom: 8px; }
 .block .check, .block .error, .block .well { border-radius: 0; }
 .block .pair { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 4px 0; }
 .block .well { padding: 6px 16px; background: none; }
-.block .check > code { flex-basis: 60px; }
+/* A short check is one line with its result; a long one has the line to itself, beside its icon. */
+.block .check > code { flex-basis: auto; max-width: calc(100% - 28px); }
 
 /* A session or project: its endpoints, and the requests to the chosen one */
 .session { display: flex; flex-direction: column; }
