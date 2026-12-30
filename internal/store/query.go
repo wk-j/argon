@@ -125,6 +125,8 @@ type Filter struct {
 	Project   string
 	SessionID int64
 	Session   string
+	Method    string
+	Route     string // as Route gives it
 	Outcome   []string
 	Host      string
 	Text      string // in the URL, reason or a body
@@ -149,6 +151,12 @@ func (s *Store) Exchanges(f Filter) ([]*Exchange, error) {
 	}
 	if f.Session != "" {
 		add("s.title = ?", f.Session)
+	}
+	if f.Method != "" {
+		add("e.method = ?", f.Method)
+	}
+	if f.Route != "" {
+		add("route(e.url) = ?", f.Route)
 	}
 	if len(f.Outcome) > 0 {
 		values := make([]any, len(f.Outcome))

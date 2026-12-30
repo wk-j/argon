@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, get, watch } from "./api";
 
 export type Connection = "connecting" | "live" | "offline";
@@ -97,6 +97,10 @@ export function usePath() {
   return useSyncExternalStore(subscribe, () => location.pathname);
 }
 
+export function useSearch() {
+  return new URLSearchParams(useSyncExternalStore(subscribe, () => location.search));
+}
+
 /** The current time, updated every ms milliseconds. */
 export function useNow(ms: number) {
   const [now, setNow] = useState(Date.now);
@@ -105,20 +109,4 @@ export function useNow(ms: number) {
     return () => clearInterval(timer);
   }, [ms]);
   return now;
-}
-
-/** Keeps the end of the page in view while key changes, if it was in view. */
-export function useFollow(key: unknown) {
-  const atEnd = useRef(false);
-  useEffect(() => {
-    const onScroll = () => {
-      const page = document.documentElement;
-      atEnd.current = window.scrollY > 0 && page.scrollHeight - window.scrollY - window.innerHeight < 80;
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-  useEffect(() => {
-    if (atEnd.current) window.scrollTo(0, document.documentElement.scrollHeight);
-  }, [key]);
 }

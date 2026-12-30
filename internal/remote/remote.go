@@ -160,6 +160,8 @@ func (c *Client) Exchanges(f store.Filter) ([]*store.Exchange, error) {
 	}
 	set("project", f.Project)
 	set("title", f.Session)
+	set("method", f.Method)
+	set("route", f.Route)
 	set("outcome", strings.Join(f.Outcome, ","))
 	set("host", f.Host)
 	set("q", f.Text)

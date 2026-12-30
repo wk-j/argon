@@ -1,4 +1,4 @@
-import type { Exchange, Outcome, Session } from "./api";
+import type { Endpoint, Exchange, Outcome, Session } from "./api";
 
 const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
@@ -8,6 +8,11 @@ export const time = (ms: number) => clock.format(ms);
 
 export const dateTime = (ms: number) =>
   new Date(ms).toDateString() === new Date().toDateString() ? time(ms) : `${day.format(ms)} ${time(ms)}`;
+
+const minute = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+/** The time today, or else the day. */
+export const shortTime = (ms: number) => (new Date(ms).toDateString() === new Date().toDateString() ? minute : day).format(ms);
 
 export function ago(ms: number, now: number) {
   const minutes = Math.floor((now - ms) / 60_000);
@@ -31,7 +36,9 @@ export function bytes(n: number) {
   return n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+export const count = (n: number) => n.toLocaleString("en-US");
+
+export const plural = (n: number, word: string) => `${count(n)} ${word}${n === 1 ? "" : "s"}`;
 
 /** The path and query of a URL, which is what tells requests in a session apart. */
 export function target(url: string) {
@@ -39,8 +46,8 @@ export function target(url: string) {
   return rest.startsWith("/") ? rest : `/${rest}`;
 }
 
-/** The path of a URL alone, so requests that differ only in their query are together. */
-export const pathOf = (url: string) => target(url).replace(/[?#].*$/s, "");
+/** What a route is about: its first part, after any /api or version. */
+export const resource = (route: string) => /^(?:\/(?:api|v\d+))*\/[^/]*/.exec(route)?.[0] ?? route;
 
 const statusNames: Record<number, string> = {
   200: "OK", 201: "Created", 202: "Accepted", 204: "No Content", 301: "Moved", 302: "Found", 303: "See Other",
@@ -71,10 +78,10 @@ export const tones: Record<Outcome, Tone> = {
   sending: "running",
 };
 
-export function summary(s: Pick<Session, "total" | Exclude<Outcome, "passed">>): { text: string; tone?: Tone } {
+export function summary(s: Session): { text: string; tone?: Tone } {
   const total = plural(s.total, "request");
   if (s.sending) return { text: `${total} · sending`, tone: "running" };
-  if (s.failed) return { text: `${total} · ${s.failed} failed`, tone: "fail" };
+  if (s.failed) return { text: `${total} · ${count(s.failed)} failed`, tone: "fail" };
   if (s.no_response) return { text: `${total} · ${s.no_response} no response`, tone: "quiet" };
   if (s.blocked) return { text: `${total} · ${s.blocked} blocked`, tone: "blocked" };
   return { text: s.total ? `${total} · all passed` : "no requests" };
@@ -82,3 +89,12 @@ export function summary(s: Pick<Session, "total" | Exclude<Outcome, "passed">>):
 
 export const forAgent = (e: Exchange) =>
   `Look at argon request #${e.id}, ${e.method} ${target(e.url)}: "${e.why}". Run: argon show ${e.id}`;
+
+const quoted = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
+
+/** Points an agent at many requests. The CLI finds text, not routes, so it gets the part before the first {id}. */
+export function listForAgent(s: Session, endpoint: Endpoint | undefined, failed: boolean) {
+  const about = `${failed ? "failed requests" : "requests"} ${endpoint ? `to ${endpoint.method} ${endpoint.route}` : `of session "${s.title}"`}`;
+  const text = endpoint ? ` --text ${quoted(endpoint.route.split("{id}")[0]!)}` : "";
+  return `Look at the ${about} in argon. Run: argon list --session ${quoted(s.title)}${failed ? " --failed" : ""}${text}`;
+}

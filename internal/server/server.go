@@ -74,6 +74,7 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("GET /cli/{file}", s.download)
 	mux.HandleFunc("GET /api/info", s.info)
 	mux.HandleFunc("GET /api/sessions", s.sessions)
+	mux.HandleFunc("GET /api/sessions/{id}/endpoints", s.endpoints)
 	mux.HandleFunc("POST /api/sessions/{id}/pin", s.pin)
 	mux.HandleFunc("DELETE /api/sessions/{id}", s.deleteSession)
 	mux.HandleFunc("GET /api/exchanges", s.exchanges)
@@ -282,6 +283,13 @@ func (s *server) sessions(w http.ResponseWriter, r *http.Request) {
 	reply(w, list, err)
 }
 
+func (s *server) endpoints(w http.ResponseWriter, r *http.Request) {
+	if id, ok := number(w, r, "id"); ok {
+		list, err := s.Store.Endpoints(id, r.URL.Query().Get("q"))
+		reply(w, list, err)
+	}
+}
+
 func (s *server) pin(w http.ResponseWriter, r *http.Request) {
 	id, ok := number(w, r, "id")
 	if !ok {
@@ -306,10 +314,12 @@ func (s *server) deleteSession(w http.ResponseWriter, r *http.Request) {
 func (s *server) exchanges(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	limit, err := strconv.Atoi(q.Get("limit"))
-	if err != nil || limit < 1 || limit > maxPage {
+	if err != nil || limit < 1 {
 		limit = pageSize
 	}
-	f := store.Filter{Text: q.Get("q"), Project: q.Get("project"), Session: q.Get("title"), Host: q.Get("host"), Limit: limit + 1}
+	limit = min(limit, maxPage)
+	f := store.Filter{Text: q.Get("q"), Project: q.Get("project"), Session: q.Get("title"), Method: q.Get("method"), Route: q.Get("route"),
+		Host: q.Get("host"), Limit: limit + 1}
 	if since, err := strconv.ParseInt(q.Get("since"), 10, 64); err == nil {
 		f.Since = time.UnixMilli(since)
 	}

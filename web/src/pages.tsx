@@ -1,7 +1,8 @@
-import { type ReactNode, useState } from "react";
-import { type Comparison, type Detail, type Exchange, type Info, type Line, request, type Session, type Try } from "./api";
-import { ago, bytes, dateTime, duration, forAgent, pathOf, plural, result, summary, target, time, tones } from "./format";
-import { navigate, useApi, useFollow, useNow } from "./hooks";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type Comparison, type Detail, type Endpoint, type Exchange, type Info, type Line, request, type Session, type Try } from "./api";
+import { type Counts, Endpoints, nameOf, problems, sum } from "./endpoints";
+import { ago, bytes, count, dateTime, duration, forAgent, listForAgent, plural, result, summary, target, tones } from "./format";
+import { navigate, useApi, useNow, useSearch } from "./hooks";
 import { BodyText, Checks, CopyButton, HeaderList, Icon, Link, Loading, Mark, Notice, Pill, ResultPill, Safe } from "./ui";
 
 export function Sessions({ sessions, current }: { sessions: Session[]; current?: number }) {
@@ -76,23 +77,13 @@ function Failure({ error }: { error: Error }) {
 }
 
 const pageSize = 100;
-const groupKey = "argon-group-by-path";
+const maxShown = 10_000; // the server gives no more
 
 export function SessionPage({ session, query }: { session: Session; query: string }) {
-  const [pages, setPages] = useState(1);
-  const path = `/api/exchanges?session=${session.id}&limit=${pages * pageSize}&q=${encodeURIComponent(query)}`;
-  const { data, error } = useApi<{ exchanges: Exchange[]; more: boolean }>(path);
-  const [shown, setShown] = useState(data);
-  if (data && data !== shown) setShown(data); // keep the list up while more of it loads
+  const { data: endpoints, error } = useApi<Endpoint[]>(`/api/sessions/${session.id}/endpoints?q=${encodeURIComponent(query)}`);
   const [actionError, setActionError] = useState("");
-  const [grouped, setGrouped] = useState(() => localStorage.getItem(groupKey) === "true");
-  const list = shown?.exchanges;
-  useFollow(list?.[0]?.id);
-
-  // Open what the reader most likely came for: the latest request and recent failures.
-  const open = new Set<number>();
-  if (list?.[0]) open.add(list[0].id);
-  for (const e of list?.filter((e) => e.outcome === "failed").slice(0, 3) ?? []) open.add(e.id);
+  const name = useSearch().get("endpoint");
+  const picked = endpoints?.find((e) => nameOf(e) === name);
 
   const act = (path: string, init: RequestInit) => {
     setActionError("");
@@ -101,16 +92,9 @@ export function SessionPage({ session, query }: { session: Session; query: strin
       throw e;
     });
   };
-  const story = (requests: Exchange[]) => (
-    <ol className="story">
-      {requests.map((e) => (
-        <Step key={e.id} exchange={e} openAtFirst={open.has(e.id)} showEnv={session.envs.length > 1} />
-      ))}
-    </ol>
-  );
   return (
-    <section className="panel">
-      <header className="page-head">
+    <div className="session">
+      <header className="panel page-head">
         <div>
           <h1>{session.title}</h1>
           <p>
@@ -126,20 +110,10 @@ export function SessionPage({ session, query }: { session: Session; query: strin
           </p>
         </div>
         <div className="actions">
-          {session.passed > 0 && <Pill tone="pass">{session.passed} passed</Pill>}
-          {session.failed > 0 && <Pill tone="fail">{session.failed} failed</Pill>}
-          {session.no_response > 0 && <Pill tone="quiet">{session.no_response} no response</Pill>}
-          {session.blocked > 0 && <Pill tone="blocked">{session.blocked} blocked</Pill>}
-          <button
-            type="button"
-            aria-pressed={grouped}
-            onClick={() => {
-              localStorage.setItem(groupKey, String(!grouped));
-              setGrouped(!grouped);
-            }}
-          >
-            Group by path
-          </button>
+          {session.passed > 0 && <Pill tone="pass">{count(session.passed)} passed</Pill>}
+          {session.failed > 0 && <Pill tone="fail">{count(session.failed)} failed</Pill>}
+          {session.no_response > 0 && <Pill tone="quiet">{count(session.no_response)} no response</Pill>}
+          {session.blocked > 0 && <Pill tone="blocked">{count(session.blocked)} blocked</Pill>}
           <button
             type="button"
             aria-pressed={session.pinned}
@@ -171,61 +145,147 @@ export function SessionPage({ session, query }: { session: Session; query: strin
           </p>
         )}
       </header>
+      {!endpoints || endpoints.length === 0 ? (
+        <section className="panel">
+          {error ? (
+            <Failure error={error} />
+          ) : !endpoints ? (
+            <Loading />
+          ) : (
+            <Notice title={query ? `Nothing here matches “${query}”` : "No requests in this session"} />
+          )}
+        </section>
+      ) : (
+        <div className="by-endpoint" data-picked={picked ? "" : undefined}>
+          <Endpoints list={endpoints} picked={picked} searching={query !== ""} />
+          <Requests key={picked && nameOf(picked)} session={session} endpoint={picked} counts={picked ?? sum(endpoints)} among={endpoints.length} query={query} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface RequestsProps {
+  session: Session;
+  /** The endpoint they went to, or undefined for all of them. */
+  endpoint?: Endpoint;
+  counts: Counts;
+  /** How many endpoints the session has. */
+  among: number;
+  query: string;
+}
+
+/** The requests to one endpoint, or to all, newest first. */
+function Requests({ session, endpoint, counts, among, query }: RequestsProps) {
+  const [pages, setPages] = useState(1);
+  const wanted = useSearch().get("result");
+  // Start with what went wrong, unless one page shows the whole session anyway.
+  // Decided once, so the list does not change under the reader.
+  const [start] = useState(() => (endpoint || counts.total > pageSize ? problems.find(([key]) => counts[key])?.[0] : undefined) ?? "all");
+  const results = [...problems, ["passed", "Passed"] as const].filter(([key]) => counts[key]);
+  const chosen = wanted === "all" ? wanted : (results.find(([key]) => key === wanted)?.[0] ?? start);
+
+  const filter = new URLSearchParams({ session: String(session.id), limit: String(pages * pageSize), q: query });
+  if (endpoint) {
+    filter.set("method", endpoint.method);
+    filter.set("route", endpoint.route);
+  }
+  if (chosen !== "all") filter.set("outcome", chosen);
+  const { data, error } = useApi<{ exchanges: Exchange[]; more: boolean }>(`/api/exchanges?${filter}`);
+  const [shown, setShown] = useState<{ chosen: string; first?: number; exchanges: Exchange[]; more: boolean }>();
+  // Keep the list up while more of it loads, and the same request open while new ones arrive.
+  if (data && data.exchanges !== shown?.exchanges)
+    setShown({ ...data, chosen, first: shown?.chosen === chosen ? shown.first : data.exchanges[0]?.id });
+  const list = shown?.chosen === chosen ? shown : undefined;
+
+  const to = (key: string) => `?${new URLSearchParams({ ...(endpoint && { endpoint: nameOf(endpoint) }), result: key })}`;
+  return (
+    <section className="panel picked">
+      <header className="picked-head">
+        {endpoint && (
+          <Link to={location.pathname} className="back">
+            All {among} endpoints
+          </Link>
+        )}
+        <div>
+          <h2>
+            {endpoint ? (
+              <code>
+                {endpoint.method} <Safe text={endpoint.route} />
+              </code>
+            ) : (
+              "Every endpoint"
+            )}
+          </h2>
+          <CopyButton text={listForAgent(session, endpoint, chosen === "failed")}>Copy for agent</CopyButton>
+        </div>
+        <p>
+          {!endpoint
+            ? `${plural(counts.total, "request")} to ${plural(among, "endpoint")}`
+            : endpoint.last_failed_at
+              ? `Last failed ${dateTime(endpoint.last_failed_at)}, ${count(endpoint.passed_since)} passed since`
+              : `${plural(endpoint.total, "request")}, none failed`}
+        </p>
+        <div className="segments">
+          {[...results, ["all", "All"] as const].map(([key, label]) => (
+            <Link
+              key={key}
+              to={to(key)}
+              className="button"
+              aria-current={key === chosen ? "true" : undefined}
+              onClickCapture={() => setPages(1)}
+            >
+              {label} {count(key === "all" ? counts.total : counts[key])}
+            </Link>
+          ))}
+          <span>newest first</span>
+        </div>
+      </header>
       {error && !list ? (
         <Failure error={error} />
       ) : !list ? (
         <Loading />
-      ) : list.length === 0 ? (
-        <Notice title={query ? `Nothing here matches “${query}”` : "No requests in this session"} />
       ) : (
         <>
-          {shown?.more && (
-            <div className="earlier">
-              <button type="button" onClick={() => setPages(pages + 1)}>
-                Show earlier requests
-              </button>
-            </div>
-          )}
-          {grouped
-            ? byPath(list.toReversed()).map(([path, requests]) => (
-                <PathGroup key={path} path={path} requests={requests}>
-                  {story(requests)}
-                </PathGroup>
-              ))
-            : story(list.toReversed())}
+          <ol className="story">
+            {list.exchanges.map((e) => (
+              <Step key={e.id} exchange={e} openAtFirst={e.id === list.first} showEnv={session.envs.length > 1} route={endpoint?.route} />
+            ))}
+          </ol>
+          {list.more &&
+            (list.exchanges.length < maxShown ? (
+              <More key={list.exchanges.length} onSeen={() => setPages(Math.ceil(list.exchanges.length / pageSize) + 1)}>
+                {count(list.exchanges.length)} shown. More load as you scroll.
+              </More>
+            ) : (
+              <p className="more">The newest {count(maxShown)} are shown. Choose an endpoint or search to find older ones.</p>
+            ))}
         </>
       )}
     </section>
   );
 }
 
-/** Requests by path, in the order given. Sorted, so /orders and /orders/7 are neighbours. */
-function byPath(requests: Exchange[]) {
-  const groups = new Map<string, Exchange[]>();
-  for (const e of requests) {
-    const path = pathOf(e.url);
-    const group = groups.get(path);
-    if (group) group.push(e);
-    else groups.set(path, [e]);
-  }
-  return [...groups].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
-}
-
-function PathGroup({ path, requests, children }: { path: string; requests: Exchange[]; children: ReactNode }) {
-  const counts = { total: requests.length, passed: 0, failed: 0, no_response: 0, blocked: 0, sending: 0 };
-  for (const e of requests) counts[e.outcome]++;
-  const { text, tone } = summary(counts);
+/** Calls onSeen once, shortly before it scrolls into view. */
+function More({ onSeen, children }: { onSeen: () => void; children: ReactNode }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  const seen = useRef(onSeen);
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        observer.disconnect();
+        seen.current();
+      },
+      { rootMargin: "800px" },
+    );
+    observer.observe(line.current!);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <details className="group" open>
-      <summary>
-        <Icon name="chevron" />
-        <code>
-          <Safe text={path} />
-        </code>
-        <span className={tone}>{text}</span>
-      </summary>
+    <p className="more" ref={line}>
       {children}
-    </details>
+    </p>
   );
 }
 
@@ -233,31 +293,41 @@ function Elapsed({ since }: { since: number }) {
   return <>{duration(Math.max(0, useNow(1000) - since))}</>;
 }
 
-function Step({ exchange: e, openAtFirst, showEnv }: { exchange: Exchange; openAtFirst: boolean; showEnv: boolean }) {
+interface StepProps {
+  exchange: Exchange;
+  openAtFirst: boolean;
+  showEnv: boolean;
+  /** The route all of them share. The URL is then shown only when it says more. */
+  route?: string;
+}
+
+function Step({ exchange: e, openAtFirst, showEnv, route }: StepProps) {
   const [choice, setChoice] = useState<boolean>();
   const open = choice ?? openAtFirst;
   const captured = e.checks.filter((c) => c.kind === "capture" && c.passed).map((c) => c.expression);
   return (
     <li className="step">
       <button type="button" className="step-head" aria-expanded={open} onClick={() => setChoice(!open)}>
-        <time>{time(e.created_at)}</time>
         <Mark outcome={e.outcome} />
         <span className="step-main">
           <strong>{e.why}</strong>
           <span className="step-sub">
-            <code>
-              {e.method} <Safe text={target(e.url)} />
-            </code>
+            {target(e.url) !== route && (
+              <code>
+                {!route && `${e.method} `}
+                <Safe text={target(e.url)} />
+              </code>
+            )}
+            <span>#{e.id}</span>
+            <time>{dateTime(e.created_at)}</time>
+            {e.outcome !== "blocked" && <span>{e.outcome === "sending" ? <Elapsed since={e.created_at} /> : duration(e.duration_ms)}</span>}
             {showEnv && <span className="tag">{e.env}</span>}
             {e.redirect_from && <span>after redirect</span>}
             {e.replay_of && <span>repeats #{e.replay_of}</span>}
             {captured.length > 0 && <span className="running">captured {captured.join(", ")}</span>}
           </span>
         </span>
-        <span className="step-result">
-          <strong className={tones[e.outcome]}>{result(e)}</strong>
-          <span>{e.outcome === "sending" ? <Elapsed since={e.created_at} /> : e.outcome === "blocked" ? "" : duration(e.duration_ms)}</span>
-        </span>
+        <strong className={`step-result ${tones[e.outcome]}`}>{result(e)}</strong>
       </button>
       {open && <StepBody id={e.id} />}
     </li>

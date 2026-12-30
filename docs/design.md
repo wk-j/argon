@@ -164,8 +164,10 @@ captured them. They are never sent to the server.
 
 ## Web UI
 
-- **Session**: the requests of one task in order. The agent's reason is the headline; the latest request and recent
-  failures are open. They can be grouped by path, without the query; the browser remembers the choice.
+- **Session**: what one task sent requests to, and how each endpoint did over time. An endpoint is a method and a path
+  with `{id}` for numbers, UUIDs and keys, so thousands of requests stay a short list. Choosing one shows its requests,
+  newest first, starting with those that failed; the agent's reason is the headline. The path is worked out when it is
+  asked for (`store.Route`), not stored.
 - **Request**: headers, bodies, checks, timing, and the request as Hurl.
 - **Compare**: every try of the same request, and what changed between two of them.
 
@@ -173,8 +175,9 @@ The page can pin and delete sessions; it changes nothing else. Bodies are always
 strict content security policy. The server polls `PRAGMA data_version`, which also sees what other processes write,
 and tells the page to reload.
 
-The first designs are in [ui/](ui/); option B became the session page, A the request page and C the compare page.
-They show an approval bar, which was dropped.
+The designs are in [ui/](ui/): D is the session page, A the request page and C the compare page. B was the first session
+page, which listed every request in order and did not hold up with thousands. A to C show an approval bar, which was
+dropped.
 
 ## Who may use a server
 

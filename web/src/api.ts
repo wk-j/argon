@@ -27,6 +27,24 @@ export interface Session {
   sending: number;
 }
 
+/** A method and route, and how a session's requests to it went. */
+export interface Endpoint {
+  method: string;
+  route: string;
+  total: number;
+  passed: number;
+  failed: number;
+  no_response: number;
+  blocked: number;
+  sending: number;
+  last_at: number;
+  last_failed_at?: number;
+  /** Requests that passed after the last failure. */
+  passed_since: number;
+  /** The worst result in each part of the session's time: 0 none, 1 passed, 2 not answered or blocked, 3 failed. */
+  trend: number[];
+}
+
 export type Headers = [string, string][];
 
 export interface Exchange {
