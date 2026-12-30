@@ -39,6 +39,9 @@ export function target(url: string) {
   return rest.startsWith("/") ? rest : `/${rest}`;
 }
 
+/** The path of a URL alone, so requests that differ only in their query are together. */
+export const pathOf = (url: string) => target(url).replace(/[?#].*$/s, "");
+
 const statusNames: Record<number, string> = {
   200: "OK", 201: "Created", 202: "Accepted", 204: "No Content", 301: "Moved", 302: "Found", 303: "See Other",
   304: "Not Modified", 307: "Temporary Redirect", 308: "Permanent Redirect", 400: "Bad Request", 401: "Unauthorized",
@@ -68,7 +71,7 @@ export const tones: Record<Outcome, Tone> = {
   sending: "running",
 };
 
-export function summary(s: Session): { text: string; tone?: Tone } {
+export function summary(s: Pick<Session, "total" | Exclude<Outcome, "passed">>): { text: string; tone?: Tone } {
   const total = plural(s.total, "request");
   if (s.sending) return { text: `${total} · sending`, tone: "running" };
   if (s.failed) return { text: `${total} · ${s.failed} failed`, tone: "fail" };

@@ -165,7 +165,7 @@ captured them. They are never sent to the server.
 ## Web UI
 
 - **Session**: the requests of one task in order. The agent's reason is the headline; the latest request and recent
-  failures are open.
+  failures are open. They can be grouped by path, without the query; the browser remembers the choice.
 - **Request**: headers, bodies, checks, timing, and the request as Hurl.
 - **Compare**: every try of the same request, and what changed between two of them.
 

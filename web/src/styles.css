@@ -186,6 +186,21 @@ details[open].part > summary { margin-bottom: 8px; }
 /* The story of a session */
 .earlier { padding: 12px; border-bottom: 1px solid var(--color-border-default); text-align: center; }
 .story { padding: 6px 20px 14px; }
+.group + .group { border-top: 1px solid var(--color-border-default); }
+.group > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 20px;
+  background: var(--color-bg-neutral);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.group > summary::-webkit-details-marker { display: none; }
+.group > summary:focus-visible { outline-offset: -2px; }
+.group > summary code { flex: 1; min-width: 0; font-weight: 700; color: var(--color-text-primary); overflow-wrap: anywhere; }
+.group[open] > summary .icon { transform: rotate(90deg); }
 .step { position: relative; }
 .step + .step { border-top: 1px solid var(--color-border-default); }
 .step::before { content: ""; position: absolute; top: 0; bottom: 0; left: 87px; width: 2px; background: var(--color-border-default); }

@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { type Comparison, type Detail, type Exchange, type Info, type Line, request, type Session, type Try } from "./api";
-import { ago, bytes, dateTime, duration, forAgent, plural, result, summary, target, time, tones } from "./format";
+import { ago, bytes, dateTime, duration, forAgent, pathOf, plural, result, summary, target, time, tones } from "./format";
 import { navigate, useApi, useFollow, useNow } from "./hooks";
 import { BodyText, Checks, CopyButton, HeaderList, Icon, Link, Loading, Mark, Notice, Pill, ResultPill, Safe } from "./ui";
 
@@ -76,6 +76,7 @@ function Failure({ error }: { error: Error }) {
 }
 
 const pageSize = 100;
+const groupKey = "argon-group-by-path";
 
 export function SessionPage({ session, query }: { session: Session; query: string }) {
   const [pages, setPages] = useState(1);
@@ -84,6 +85,7 @@ export function SessionPage({ session, query }: { session: Session; query: strin
   const [shown, setShown] = useState(data);
   if (data && data !== shown) setShown(data); // keep the list up while more of it loads
   const [actionError, setActionError] = useState("");
+  const [grouped, setGrouped] = useState(() => localStorage.getItem(groupKey) === "true");
   const list = shown?.exchanges;
   useFollow(list?.[0]?.id);
 
@@ -99,6 +101,13 @@ export function SessionPage({ session, query }: { session: Session; query: strin
       throw e;
     });
   };
+  const story = (requests: Exchange[]) => (
+    <ol className="story">
+      {requests.map((e) => (
+        <Step key={e.id} exchange={e} openAtFirst={open.has(e.id)} showEnv={session.envs.length > 1} />
+      ))}
+    </ol>
+  );
   return (
     <section className="panel">
       <header className="page-head">
@@ -121,6 +130,16 @@ export function SessionPage({ session, query }: { session: Session; query: strin
           {session.failed > 0 && <Pill tone="fail">{session.failed} failed</Pill>}
           {session.no_response > 0 && <Pill tone="quiet">{session.no_response} no response</Pill>}
           {session.blocked > 0 && <Pill tone="blocked">{session.blocked} blocked</Pill>}
+          <button
+            type="button"
+            aria-pressed={grouped}
+            onClick={() => {
+              localStorage.setItem(groupKey, String(!grouped));
+              setGrouped(!grouped);
+            }}
+          >
+            Group by path
+          </button>
           <button
             type="button"
             aria-pressed={session.pinned}
@@ -167,14 +186,46 @@ export function SessionPage({ session, query }: { session: Session; query: strin
               </button>
             </div>
           )}
-          <ol className="story">
-            {list.toReversed().map((e) => (
-              <Step key={e.id} exchange={e} openAtFirst={open.has(e.id)} showEnv={session.envs.length > 1} />
-            ))}
-          </ol>
+          {grouped
+            ? byPath(list.toReversed()).map(([path, requests]) => (
+                <PathGroup key={path} path={path} requests={requests}>
+                  {story(requests)}
+                </PathGroup>
+              ))
+            : story(list.toReversed())}
         </>
       )}
     </section>
+  );
+}
+
+/** Requests by path, in the order given. Sorted, so /orders and /orders/7 are neighbours. */
+function byPath(requests: Exchange[]) {
+  const groups = new Map<string, Exchange[]>();
+  for (const e of requests) {
+    const path = pathOf(e.url);
+    const group = groups.get(path);
+    if (group) group.push(e);
+    else groups.set(path, [e]);
+  }
+  return [...groups].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+function PathGroup({ path, requests, children }: { path: string; requests: Exchange[]; children: ReactNode }) {
+  const counts = { total: requests.length, passed: 0, failed: 0, no_response: 0, blocked: 0, sending: 0 };
+  for (const e of requests) counts[e.outcome]++;
+  const { text, tone } = summary(counts);
+  return (
+    <details className="group" open>
+      <summary>
+        <Icon name="chevron" />
+        <code>
+          <Safe text={path} />
+        </code>
+        <span className={tone}>{text}</span>
+      </summary>
+      {children}
+    </details>
   );
 }
 
