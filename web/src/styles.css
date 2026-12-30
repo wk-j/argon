@@ -40,7 +40,8 @@ button, .button {
   cursor: pointer;
 }
 button:hover, .button:hover { background: var(--color-bg-neutral); }
-button:has(> span > .icon) { padding: 7px; line-height: 0; }
+.icon-button { padding: 7px; }
+.icon-button > span, .icon-button .icon { display: block; line-height: 14px; }
 button[aria-pressed="true"] { background: var(--color-status-running-bg); color: var(--color-status-running-text); }
 
 .icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

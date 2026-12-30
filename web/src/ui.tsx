@@ -68,6 +68,7 @@ export function Link({ to, ...rest }: { to: string } & AnchorHTMLAttributes<HTML
   );
 }
 
+/** Copies text. A title is for a button that shows only an icon. */
 export function CopyButton({ text, title, children }: { text: string; title?: string; children: ReactNode }) {
   const [state, setState] = useState<"" | "Copied" | "Could not copy">("");
   useEffect(() => {
@@ -78,6 +79,7 @@ export function CopyButton({ text, title, children }: { text: string; title?: st
   return (
     <button
       type="button"
+      className={title && "icon-button"}
       title={title}
       onClick={() =>
         navigator.clipboard.writeText(text).then(
