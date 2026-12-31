@@ -150,7 +150,7 @@ export function Endpoints({ list, picked, searching }: { list: Endpoint[]; picke
         {list.length > 1 && (
           <li>
             <Link to={path} className="endpoint" aria-current={picked ? undefined : "true"} {...about(inWords("All endpoints", all))}>
-              <strong>All endpoints</strong>
+              <span className="all">All endpoints</span>
               <Cells counts={all} />
             </Link>
           </li>

@@ -176,10 +176,11 @@ every project, each on a card with no more than its totals; with a single projec
 - **Compare**: every try of the same request, and what changed between two of them.
 
 The page has no boxes. It has three surfaces, each lighter than the one it lies on: the desk, a sheet, and what was
-opened on the sheet. A chosen row has the colour of the surface it opened and runs into it, so project, session,
+opened on the sheet. A chosen row has a bold name and the colour of the surface it opened, and runs into it, so session,
 endpoint and requests read as one shape. The top bar is the top of the sheet, not a strip above it, and has the facts of
-the open session. The style is H in [ui/](ui/) with the top bar of J, and with less text: the page says each thing once,
-and in lists only what is out of the ordinary. The rest is in the title of a row and on the page of a request.
+the open session. The style is H in [ui/](ui/) with the top bar of J and the chosen rows of M, and with less text: the
+page says each thing once, and in lists only what is out of the ordinary. The rest is in the title of a row and on the
+page of a request.
 
 A page appears when everything it shows has been loaded. Until then the page before it stays, and dims if that takes
 long; then one fades into the other, and what is the same in both stands still. Answers are kept, so going back is

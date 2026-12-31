@@ -211,7 +211,6 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
 .row.with-mark { grid-template-columns: 24px minmax(0, 1fr) auto; }
 .row.with-mark .mark { grid-row: span 2; align-self: center; }
 .row-title, .row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-title { font-weight: 600; }
 .row-title .icon { margin-right: 4px; vertical-align: -1px; }
 .row-sub, .row-side { font-size: 12px; }
 .row-sub, .row-side:not(.pass, .fail, .quiet, .blocked, .running) { color: var(--color-text-secondary); }
@@ -219,13 +218,14 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
 
 /*
  * The chosen row and what it opened are one shape. The row has the colour of the sheet beside it, reaches it, and
- * curves into it above and below. Where they are not side by side, it is a shape of its own.
+ * curves into it above and below. Where they are not side by side, it is a shape of its own. Only its name is bold.
  */
 :is(.row, .endpoint)[aria-current] {
   z-index: 1;
   border-radius: var(--corners, 14px);
-  background: linear-gradient(var(--color-status-running-line), var(--color-status-running-line)) 5px 50% / 3px calc(100% - 18px) no-repeat, var(--into, var(--color-status-running-bg));
+  background: var(--into, var(--color-status-running-bg));
 }
+[aria-current] > .row-title, .endpoint[aria-current] :is(.route, .all) { font-weight: 700; }
 :is(.row, .endpoint)[aria-current]::before, :is(.row, .endpoint)[aria-current]::after {
   content: var(--join, none);
   position: absolute;
@@ -349,13 +349,12 @@ button.endpoint:hover { background: none; }
 .titles .field { justify-self: start; width: min(100%, 230px); margin-left: -14px; }
 .endpoint code { display: flex; min-width: 0; white-space: nowrap; }
 .endpoint code > span:first-child:not(:only-child) { flex: 0 0 56px; font-weight: 700; color: var(--color-text-secondary); }
-.endpoint[aria-current] .route { font-weight: 700; }
 /* Paths differ at their end, so a long one loses its start: rtl cuts there, and bdi keeps the text itself ltr. */
 .route { min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
 .endpoint.inside { padding-left: 36px; }
 .resource-name { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
 .resource-name .icon { color: var(--color-text-secondary); }
-.resource-name code { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.resource-name code { display: block; overflow: hidden; text-overflow: ellipsis; }
 [aria-expanded="true"] > .resource-name .icon { transform: rotate(90deg); }
 .trend rect { fill: var(--line, var(--color-border-default)); }
 .none { padding: 12px 14px; color: var(--color-text-secondary); }

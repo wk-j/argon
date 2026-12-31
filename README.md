@@ -3,7 +3,7 @@
 A REST client that coding agents drive and you watch. Agents send every request from the command line; argon
 records each request and response, and shows them live in your browser.
 
-![The projects in argon, and a session: every endpoint the agent used, how it did, and the requests that failed](docs/ui/top-bar-j-one-sheet.svg)
+![A session in argon: every endpoint the agent used, how it did, and the requests that failed; below it, one of those requests](docs/ui/chosen-rows-m-bare-shape.svg)
 
 ## Set up a machine
 
