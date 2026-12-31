@@ -1,5 +1,7 @@
-COMPOSE := docker compose -f $(HOME)/Containers/argon/docker-compose.yml
-URL := https://argon.example.ts.net
+COMPOSE_FILE := $(HOME)/Containers/argon/docker-compose.yml
+COMPOSE := docker compose -f $(COMPOSE_FILE)
+# The address is private, so it is only in the compose file.
+URL = $(shell sed -n 's/^ *- --tailnet=//p' $(COMPOSE_FILE))
 VERSION = $(shell sed -n 's/^ARG VERSION=//p' Dockerfile)
 WEB := $(shell find web/src web/public web/index.html web/*.json web/vite.config.ts -type f)
 

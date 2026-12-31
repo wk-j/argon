@@ -1,4 +1,6 @@
 /argon
+# Has the private address of the server.
+/argon.toml
 /dist/
 /web/node_modules/
 /web/dist/*

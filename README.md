@@ -7,15 +7,15 @@ records each request and response, and shows them live in your browser.
 
 ## Set up a machine
 
-Where your agents work, on macOS or Linux:
+Where your agents work, on macOS or Linux, with the address of your server:
 
 ```sh
 curl -fsSL https://argon.example.ts.net/install.sh | sh
 argon skill setup     # teach your coding agents to use it
 ```
 
-The history then goes to that server, so every machine shares one. Watch it at
-<https://argon.example.ts.net>. `argon update` gets the version the server has.
+The history then goes to that server, so every machine shares one. Open the same address in a browser to watch it.
+`argon update` gets the version the server has.
 
 Without a server, `argon connect local` keeps the history on the machine itself, and `argon serve --open` shows it.
 
