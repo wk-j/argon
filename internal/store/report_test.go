@@ -82,6 +82,7 @@ func TestReport(t *testing.T) {
 			"1 asked, broke 1, fixed 0 in 0 s, open 1, was 0; open #1 x1 last #1"},
 		{"mended, and what was not used is not praised", time.Hour, append(many("old", 6), append([]sent{get("a", 500, 2*time.Hour)}, many("a", 5)...)...),
 			"1 asked, broke 1, fixed 1 in 60 s, open 0, was 0; held /a 5 mended true"},
+		{"it never broke, however little it was asked", 0, []sent{get("a", 200, 0)}, "1 asked, broke 0, fixed 0 in 0 s, open 0, was 0; held /a 1 mended false"},
 	} {
 		if got := reportInWords(t, history(t, c.list), c.after, 6*time.Hour); got != c.want {
 			t.Errorf("%s:\n got %s\nwant %s", c.name, got, c.want)

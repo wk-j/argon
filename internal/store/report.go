@@ -92,7 +92,7 @@ const (
 	mostOpen     = 8
 	mostHeld     = 8
 	leastOutage  = 3 // resources
-	leastInARow  = 5
+	leastInARow  = 5 // requests that passed after one that did not
 
 	leastFast, leastSlow = 5, 3 // requests, to say that an endpoint got slower
 	slowerBy             = 2    // times
@@ -216,8 +216,11 @@ func (s *Store) Report(project string, from, to int64) (*Report, error) {
 	}
 
 	type use struct {
-		inARow           int
-		used, open, fell bool
+		inARow int
+		used   bool
+		open   bool
+		broken bool // its latest request did not pass
+		fell   bool // some did not in this time, or it was broken when the time began
 	}
 	resources := map[string]*use{}
 	for _, a := range all {
@@ -226,12 +229,14 @@ func (s *Store) Report(project string, from, to int64) (*Report, error) {
 			u = &use{}
 			resources[a.place.resource] = u
 		}
+		in := a.at >= from
+		u.used = u.used || in
+		u.fell = u.fell || in && (u.broken || !a.passed())
+		u.broken = !a.passed()
 		u.inARow++
-		if !a.passed() {
+		if u.broken {
 			u.inARow = 0
-			u.fell = u.fell || a.at >= from
 		}
-		u.used = u.used || a.at >= from
 	}
 	open := slices.DeleteFunc(questions, func(q *question) bool { return !q.open() })
 	slices.SortStableFunc(open, func(a, b *question) int { return cmp.Compare(b.last().at, a.last().at) })
@@ -255,7 +260,7 @@ func (s *Store) Report(project string, from, to int64) (*Report, error) {
 		later = append(later, func(found map[int64]*Exchange) { f.Last = found[last.id] })
 	}
 	for name, u := range resources {
-		if u.used && !u.open && u.inARow >= leastInARow {
+		if u.used && !u.open && (!u.fell || u.inARow >= leastInARow) {
 			r.Held = append(r.Held, Held{name, u.inARow, u.fell})
 		}
 	}

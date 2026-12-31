@@ -218,7 +218,7 @@ the requests that prove it, and claims no more than they show. The server return
 - **Still open**: what is left when the findings above are told.
 - **Nobody asked**: the number of gaps on the page of blind spots. It is about all of the history, so only the current
   week has it.
-- **What held**: resources whose last five requests or more passed, and that need no work.
+- **What held**: resources that never broke in these days, or passed five times or more since, and that need no work.
 
 What needs work comes first, and its lines lead to the button that hands all of it to the agent.
 

@@ -197,7 +197,7 @@ function findingsOf(data: ReportData, asked: Asked[], project: string): Finding[
       tone: "gap",
       open: true,
       title: easy ? `${capital(name)} ${does(name, "were", "was")} only asked easy questions` : total === 1 ? "One kind of question nobody asked" : `${capital(words(total))} kinds of question nobody asked`,
-      about: easy ? `${plural(worst.requests, "request")}, and ${worst.requests === 1 ? "it was" : "every one of them was"} expected to work.` : gaps.length === 1 ? `All of them for ${name}.` : `Most are missing for ${name}.`,
+      about: easy ? `${plural(worst.requests, "request")}, and ${worst.requests === 1 ? "it was" : "every one of them was"} expected to work.` : total === 1 ? `“${kinds[worst.kinds.findIndex((k) => k?.count === 0)]![0]}”, for ${name}.` : gaps.length === 1 ? `All of them for ${name}.` : `Most are missing for ${name}.`,
       link: { to: `${projectPath(project)}?view=gaps`, label: total > worst.missing ? `All ${count(total)} that nobody asked` : "What nobody asked" },
       draw: (width) => gapsOf(worst, width),
       task: gapTask(gaps),
@@ -361,7 +361,7 @@ function HeldRow({ project, held }: { project: string; held: ReportData["held"] 
             <Face project={project} resource={h.resource} size={46} />
             <strong>{resourceName(h.resource)}</strong>
             <span>
-              {count(h.in_a_row)} {h.mended ? "since a fix" : "in a row"}
+              {h.in_a_row === 1 ? "passed once" : `${count(h.in_a_row)} ${h.mended ? "since a fix" : "in a row"}`}
             </span>
           </li>
         ))}
