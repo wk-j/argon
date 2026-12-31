@@ -307,31 +307,36 @@ details[open].part > summary { margin-bottom: 8px; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .pair > :only-child { grid-column: 1 / -1; }
 
-.checks { display: grid; gap: 4px; }
-.check { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 6px 16px; border-radius: 14px; background: var(--bg); font-size: 12.5px; }
-.check > * { min-width: 0; overflow-wrap: anywhere; }
-.check > code { flex: 1 1 200px; color: var(--color-text-primary); }
-.check > span { flex: 0 1 auto; color: var(--color-text-secondary); }
-.check > span code { color: var(--color-text-primary); }
-.check .actual { color: inherit; font-weight: 700; }
-.check.fail .actual { color: var(--color-status-fail-text); }
-.check.pass .actual { color: var(--color-status-pass-text); }
+/* Checks: what was looked at, and its value. One mark is for all that passed; only what failed has a colour. */
+.check { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding: 4px 16px 4px 44px; }
+.check > code { min-width: 0; max-width: 100%; color: var(--color-text-primary); overflow-wrap: anywhere; }
+.check > code > span, .check > .found { color: var(--color-text-secondary); }
+.check > .found { margin-left: auto; text-align: right; }
+.check b { color: var(--color-text-primary); }
+.check.fail { background: var(--bg); }
+.check.fail > code:not(.found) { font-weight: 700; }
+.check .got { margin-left: 8px; }
+.check.long > .found { flex: 0 0 calc(100% - 28px); text-align: left; }
+.check.long .got { display: block; margin: 0; }
+.check .got b { color: var(--color-status-fail-text); }
+.check:has(> .icon) { padding-block: 7px; padding-left: 16px; }
+.check > .icon + code { max-width: calc(100% - 28px); }
+.checks .icon { color: var(--color-status-pass-text); }
+.checks .fail .icon { color: var(--color-status-fail-text); }
+.checks summary { display: flex; align-items: center; gap: 14px; padding: 7px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.checks summary:focus-visible { border-radius: 16px; outline-offset: -2px; }
+.checks summary::-webkit-details-marker { display: none; }
+.checks summary .icon:last-child { margin-left: auto; color: var(--color-text-secondary); }
+.checks details[open] > summary .icon:last-child { transform: rotate(90deg); }
+.checks details > ul { padding-bottom: 8px; }
+.checks:has(+ .well):not(:has(> ul:last-child > .fail))::after { content: ""; display: block; height: 1px; margin: 0 16px; background: var(--color-border-default); opacity: 0.6; }
 .error { padding: 7px 16px; border-radius: 14px; background: var(--bg, var(--color-status-fail-bg)); color: var(--color-text-primary); font-size: 13px; overflow-wrap: anywhere; }
 .page-head > .error { flex-basis: 100%; }
 
 /* What went wrong, what was sent, what came back and where to go from there, as one block */
 .block { overflow: hidden; border-radius: 16px; background: var(--color-bg-well); }
-.block .checks { gap: 0; }
-.block .check, .block .error, .block .well { border-radius: 0; }
+.block .error, .block .well { border-radius: 0; }
 .block .well { padding: 8px 16px; background: none; }
-.passed > summary { color: inherit; cursor: pointer; }
-.checks .passed > .checks { margin-top: 4px; }
-.passed > summary::-webkit-details-marker { display: none; }
-.passed > summary .icon:first-child { color: var(--color-status-pass-text); }
-.passed > summary .icon:last-child { margin-left: auto; }
-.passed[open] > summary .icon:last-child { transform: rotate(90deg); }
-/* A short check is one line with its result; a long one has the line to itself, beside its icon. */
-.block .check > code { flex-basis: auto; max-width: calc(100% - 28px); }
 
 /* A session or project: its endpoints, and the requests to the chosen one */
 .by-endpoint { flex: 1; display: grid; grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); align-items: start; }

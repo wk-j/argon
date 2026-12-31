@@ -396,20 +396,21 @@ function Step({ exchange: e, openAtFirst, showEnv, showSession, route }: StepPro
 }
 
 /** Failed checks in full, and the rest as a count that opens. */
-function CheckSummary({ checks }: { checks: Check[] }) {
+function CheckSummary({ checks, open }: { checks: Check[]; open?: boolean }) {
+  if (checks.length === 0) return null;
   const failed = checks.filter((c) => !c.passed);
   const passed = checks.filter((c) => c.passed);
   const captured = passed.filter((c) => c.kind === "capture").length;
   const asserted = passed.length - captured;
   return (
-    <>
-      {failed.length > 0 && <Checks checks={failed} />}
+    <div className="checks">
+      {failed.length > 0 && <Checks checks={failed} marked />}
       {passed.length === 1 ? (
-        <Checks checks={passed} />
+        <Checks checks={passed} marked />
       ) : (
         passed.length > 1 && (
-          <details className="passed">
-            <summary className="check pass">
+          <details open={open}>
+            <summary>
               <Icon name="pass" />
               {[asserted && `${plural(asserted, failed.length ? "other check" : "check")} passed`, captured && `${plural(captured, "value")} captured`].filter(Boolean).join(", ")}
               <Icon name="chevron" />
@@ -418,7 +419,7 @@ function CheckSummary({ checks }: { checks: Check[] }) {
           </details>
         )
       )}
-    </>
+    </div>
   );
 }
 
@@ -534,7 +535,9 @@ export function RequestPage({ id }: { id: number }) {
         )}
         {e.checks.length > 0 && (
           <Part title="Checks" side={failed && e.checks.length > 1 ? `${failed} of ${e.checks.length} failed` : undefined}>
-            <Checks checks={e.checks} />
+            <div className="block">
+              <CheckSummary checks={e.checks} open />
+            </div>
           </Part>
         )}
         <Part title="Request" side={e.request_body.hash ? bytes(e.request_body.size) : undefined}>
@@ -673,7 +676,7 @@ export function ComparePage({ a, b }: { a: number; b: number }) {
                 <ResultPill exchange={e} />
               </h2>
               {e.error && <p className={`error ${tones[e.outcome]}`}>{e.error}</p>}
-              <div className="checks">
+              <div className="block">
                 <CheckSummary checks={e.checks} />
               </div>
             </div>

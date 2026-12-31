@@ -188,7 +188,8 @@ endpoint and requests read as one shape. The top bar is the top of the sheet, no
 the open session. The style is H in [ui/](ui/) with the top bar of J and the chosen rows of M, and with less text: the
 page says each thing once, and in lists only what is out of the ordinary. The rest is in the title of a row and on the
 page of a request. No link is underlined until it is pointed at: one that stands alone is bold and has an arrow, and one
-in a sentence is bold in the accent colour. Those of an opened request are the last line of its block, as in X.
+in a sentence is bold in the accent colour. Those of an opened request are the last line of its block, as in X. Checks
+are those of Y: what was looked at and its value, without the syntax of Hurl, which is in the title of the row.
 
 A page appears when everything it shows has been loaded. Until then the page before it stays, and dims if that takes
 long; then one fades into the other, and what is the same in both stands still. Answers are kept, so going back is
