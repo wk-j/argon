@@ -58,14 +58,15 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
  * where it was scrolled to. What is the same in both does not change while they fade.
  */
 ::view-transition { pointer-events: none; }
-::view-transition-group(*) { animation: none; }
-::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.14s; }
+/* Only the name: the pictures inherit the rest, and without its fill mode the old one is back for a frame at the end. */
+::view-transition-group(*) { animation-name: none; animation-duration: 0.14s; }
 ::view-transition-old(*) { translate: 0 var(--left-at); }
 /* Only when the next page takes long */
 .app[aria-busy="true"] .content { opacity: 0.6; transition: opacity 0.2s 0.3s; }
 
 @media (prefers-reduced-motion: reduce) {
   .spin, ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
+  ::view-transition-old(*) { display: none; }
 }
 
 .pass { color: var(--color-status-pass-text); --bg: var(--color-status-pass-bg); --line: var(--color-status-pass-line); }
