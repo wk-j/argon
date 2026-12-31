@@ -12,13 +12,14 @@ const icons: Record<string, string> = {
   pin: "M8 14v-4M4 10h8l-1.5-3V3h-5v4z",
   chevron: "M6 4l4 4-4 4",
   copy: "M6 6h7.5v7.5H6zM3 10V2.5h7.5",
-  theme: "M8 2.5a5.5 5.5 0 1 0 .01 0M8 2.5v11M8.5 5.2h3.6M8.5 8h4.6M8.5 10.8h3.6",
+  theme: "M8 2.5a5.5 5.5 0 1 0 .01 0",
 };
 
 export function Icon({ name, size = 14 }: { name: string; size?: number }) {
   return (
     <svg className={name === "running" ? "icon spin" : "icon"} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">
       <path d={icons[name]} />
+      {name === "theme" && <path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" />}
     </svg>
   );
 }
@@ -284,7 +285,7 @@ export function SearchBox({ value, onChange }: { value: string; onChange: (value
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <label className="search">
+    <label className="search" title="Press / to search">
       <Icon name="search" />
       <input
         ref={input}

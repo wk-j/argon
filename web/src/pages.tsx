@@ -46,7 +46,7 @@ export function Sessions({ project, all, listed, current }: SessionsProps) {
 }
 
 /** The projects to choose from. Nothing of what is in them is shown here. */
-export function Projects({ sessions, query }: { sessions: Session[]; query: string }) {
+export function Projects({ sessions, query, install }: { sessions: Session[]; query: string; install: ReactNode }) {
   const now = useNow(30_000);
   const projects = new Map<string, Session[]>(); // latest used first, as the sessions are
   for (const s of sessions) {
@@ -57,7 +57,10 @@ export function Projects({ sessions, query }: { sessions: Session[]; query: stri
   if (projects.size === 0) return <Notice title={`Nothing matches “${query}”`} />;
   return (
     <nav className="projects" aria-label="Projects">
-      <h1>Projects</h1>
+      <header>
+        <h1>Projects</h1>
+        {install}
+      </header>
       <ul>
         {[...projects].map(([name, list]) => {
           const all = { ...tally(list), last_at: list[0]!.last_at };

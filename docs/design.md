@@ -184,12 +184,16 @@ right page to be open.
 
 The page has no boxes. It has three surfaces, each lighter than the one it lies on: the desk, a sheet, and what was
 opened on the sheet. A chosen row has a bold name and the colour of the surface it opened, and runs into it, so session,
-endpoint and requests read as one shape. The top bar is the top of the sheet, not a strip above it, and has the facts of
-the open session. The style is H in [ui/](ui/) with the top bar of J and the chosen rows of M, and with less text: the
-page says each thing once, and in lists only what is out of the ordinary. The rest is in the title of a row and on the
-page of a request. No link is underlined until it is pointed at: one that stands alone is bold and has an arrow, and one
-in a sentence is bold in the accent colour. Those of an opened request are the last line of its block, as in X. Checks
-are those of Y: what was looked at and its value, without the syntax of Hurl, which is in the title of the row.
+endpoint and requests read as one shape. The top bar is the top of the sheet, not a strip above it. On its left is where
+one can go from every page: the projects, and Live, whose dot also says whether the page is connected. On its right is
+what one can do: search, and choose a theme. Between them are the facts of the open session. How to install the CLI is
+on the page of the projects.
+
+The style is H in [ui/](ui/) with the sheet of J, the chosen rows of M, and less text: the page says each thing once,
+and in lists only what is out of the ordinary. The rest is in the title of a row and on the page of a request. No link is
+underlined until it is pointed at: one that stands alone is bold and has an arrow, and one in a sentence is bold in the
+accent colour. Those of an opened request are the last line of its block, as in X. Checks are those of Y: what was looked
+at and its value, without the syntax of Hurl, which is in the title of the row.
 
 A page appears when everything it shows has been loaded. Until then the page before it stays, and dims if that takes
 long; then one fades into the other, and what is the same in both stands still. Answers are kept, so going back is

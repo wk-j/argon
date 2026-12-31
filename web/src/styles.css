@@ -6,6 +6,8 @@
   --desk: var(--color-bg-canvas);
   --sheet: var(--color-bg-surface-low);
   --opened: var(--color-bg-surface);
+  /* What can be typed in: lighter than the sheet in the light, darker in the dark. The other way it would hardly show. */
+  --field: light-dark(var(--color-bg-surface), var(--color-bg-well));
   --curve: 14px;
 }
 
@@ -124,19 +126,21 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
   .top:has(+ .layout > .sidebar) { --left: 272px; grid-template-columns: 252px minmax(0, 1fr); padding-left: 32px; }
 }
 .bar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
-.brand { display: flex; align-items: center; justify-self: start; gap: 8px; color: inherit; font-weight: 700; text-decoration: none; }
-.top nav { display: none; flex: 1; min-width: 0; white-space: nowrap; } /* the list of sessions says it, where there is room for one */
-.top nav > * { overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
-.top nav > *::before { content: "/"; margin-right: 10px; color: var(--color-text-secondary); }
-.top nav > * + * { margin-left: 10px; }
-.top nav > [aria-current] { font-weight: 600; }
+/* On the left is where one can go from every page, on the right what one can do on it. */
+.places { display: flex; align-items: center; justify-self: start; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 8px; color: inherit; font-weight: 700; }
+.to-live { display: flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 14px; color: inherit; font: 600 13px/1.4 var(--sans); white-space: nowrap; }
+.to-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.to-live.connecting::before { background: var(--color-border-default); }
+.to-live.live::before { background: var(--color-status-pass-line); }
+.to-live:hover { background: var(--color-bg-neutral); }
+.to-live[aria-current] { background: var(--color-status-running-bg); color: var(--color-status-running-text); }
+.to-live.offline { color: var(--color-status-quiet-text); }
+.top nav { display: none; } /* the list of sessions says it, where there is room for one */
 .session-head { display: flex; flex: 1 1 auto; align-items: center; gap: 8px; min-width: 0; }
 /* The chosen session in the list is the title; this one is for screen readers, and where the list is not shown. */
 .session-head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .facts { overflow: hidden; margin-right: 12px; color: var(--color-text-secondary); font-size: 13px; text-overflow: ellipsis; white-space: pre; }
-.top-link { font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.top-link:hover { text-decoration: underline; }
-.top-link[aria-current] { color: inherit; }
 .search {
   display: flex;
   align-items: center;
@@ -146,14 +150,14 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
   height: 30px;
   padding: 0 12px;
   border-radius: 15px;
-  background: var(--color-bg-well);
+  background: var(--field);
   color: var(--color-text-secondary);
 }
 .search:hover { background: var(--color-bg-neutral); }
 .search:focus-within { outline: 2px solid var(--color-status-running-line); }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--color-text-primary); font: inherit; }
 .search input::placeholder { color: var(--color-text-secondary); opacity: 1; }
-.top .icon-button { background: none; }
+.top .icon-button { margin-right: -7px; background: none; }
 .top .icon-button:hover { background: var(--color-bg-neutral); }
 #look {
   inset: calc(var(--top) - 6px) 32px auto auto;
@@ -186,9 +190,6 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
   box-shadow: 0 0 0 1px var(--color-border-default);
 }
 .swatch::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--color-status-running-line); }
-.connection { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; color: var(--color-status-quiet-text); }
-.connection::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.connection.live { color: var(--color-status-pass-text); }
 
 /* Layout. Lists touch the sheet they belong to, so their chosen row can run into it. */
 .layout { display: grid; grid-template-columns: 256px minmax(0, 1fr); align-items: start; padding: 0 20px 24px 16px; }
@@ -350,7 +351,7 @@ details[open].part > summary { margin-bottom: 8px; }
   padding: 0 14px;
   border: 0;
   border-radius: 15px;
-  background: var(--color-bg-well);
+  background: var(--field);
   color: var(--color-text-primary);
   font: 13px var(--sans);
 }
@@ -390,7 +391,7 @@ button.endpoint:hover { background: none; }
 }
 
 .projects { padding: 14px 24px 24px; }
-.projects h1 { margin-bottom: 14px; }
+.projects header { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 14px; }
 .projects h1, .watch h1, .install .notice > h2 { font-size: 22px; line-height: 1.4; }
 .projects ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
 .project {
@@ -522,9 +523,12 @@ button.row:not([aria-current]):hover { background: none; }
   .top { position: relative; display: flex; flex-wrap: wrap; height: auto; padding: 16px 28px 4px; gap: 10px 12px; }
   .top::before { inset-inline: 12px; }
   .bar { display: contents; }
-  .top nav { display: flex; }
+  .places { margin-right: auto; }
+  .top nav { order: 4; display: flex; flex: 1 0 100%; padding-bottom: 6px; font-size: 13px; white-space: nowrap; }
+  .top nav > * { overflow: hidden; color: var(--color-text-secondary); text-overflow: ellipsis; }
+  .top nav > * + *::before { content: "/"; margin-inline: 8px; }
   .search { order: 3; flex: 1 0 100%; }
-  .session-head { order: 4; flex: 1 0 100%; flex-wrap: wrap; padding-top: 6px; }
+  .session-head { order: 4; flex: 1 0 100%; flex-wrap: wrap; }
   .session-head h1 { position: static; flex: 1 0 100%; width: auto; height: auto; clip-path: none; font-size: 22px; line-height: 1.2; }
   .facts { flex: 1 0 100%; white-space: pre-wrap; }
   .watch-head h1 { flex: 1; }
@@ -535,7 +539,6 @@ button.row:not([aria-current]):hover { background: none; }
   /* On the page of a project its sessions lie between the bar and the sheet, and name what is open. */
   .top:has(+ [data-page="project"]) { padding-inline: 16px; }
   .top:has(+ [data-page="project"])::before, .top:has(+ [data-page="project"]) :is(nav, .session-head) { display: none; }
-  .top:has(+ [data-page="project"]) .brand { margin-right: auto; }
   [data-page="project"] .content { margin-top: 0; padding-top: 0; }
   /* A project shows its sessions above what they did; a session is on its own. */
   .sidebar { position: static; max-height: 40vh; margin: 0; padding-block: 12px 24px; }

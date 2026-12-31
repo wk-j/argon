@@ -184,6 +184,15 @@ export function navigate(to: string) {
  */
 export function followLinks() {
   document.addEventListener("click", (event) => {
+    const fade = document.activeViewTransition;
+    if (fade && !(event.target as Element).closest(".app")) {
+      // A page takes no clicks while it fades in, so this one ends that, and then goes where it was meant to.
+      fade.skipTransition();
+      void fade.finished.then(() =>
+        document.elementFromPoint(event.clientX, event.clientY)?.closest("a, button, label, summary")?.dispatchEvent(new MouseEvent("click", event)),
+      );
+      return;
+    }
     const link = (event.target as Element).closest("a");
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();

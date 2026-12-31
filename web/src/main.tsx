@@ -2,7 +2,7 @@ import { StrictMode, Suspense, useState, ViewTransition } from "react";
 import { createRoot } from "react-dom/client";
 import { type Exchange, type Info, type Session, takeToken } from "./api";
 import { plural, projectPath } from "./format";
-import { ask, followLinks, type Place, Shown, useApi, useArrival, useLive, usePlace } from "./hooks";
+import { ask, type Connection, followLinks, type Place, Shown, useApi, useArrival, useLive, usePlace } from "./hooks";
 import { LivePage } from "./live";
 import { LookMenu } from "./look";
 import { ComparePage, InstallPage, ProjectPage, Projects, RequestPage, SessionHead, SessionPage, Sessions } from "./pages";
@@ -34,8 +34,6 @@ function parse(path: string): Route {
   } catch {} // a stray % in a typed address
   return { page: "unknown" };
 }
-
-const connectionText = { connecting: "Connecting", live: "Live", offline: "Not connected" };
 
 function App() {
   const { connection, denied } = useLive();
@@ -69,7 +67,7 @@ function App() {
   );
 }
 
-function Shell(props: { place: Place; query: string; onQuery: (q: string) => void; connection: keyof typeof connectionText }) {
+function Shell(props: { place: Place; query: string; onQuery: (q: string) => void; connection: Connection }) {
   const { place, query, onQuery, connection } = props;
   const route = parse(place.path);
   const about = route.page === "request" ? route.id : route.page === "compare" ? route.b : undefined;
@@ -94,6 +92,12 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   const inProject = page === "project" || page === "session" || page === "request" || page === "compare";
   const single = page === "project" && own.length === 1 ? own[0] : undefined; // a project of one session is that session
   const open = route.page === "session" ? session : single;
+  const install = info?.install && route.page === "home" && (
+    <Link to="/install" className="go">
+      Install the CLI
+      <Icon name="chevron" />
+    </Link>
+  );
 
   let content;
   if (route.page === "unknown") content = <Notice title="There is no such page" />;
@@ -103,7 +107,7 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   else if (!all) content = <Notice title={error.message} />;
   else if (all.length === 0) content = <InstallPage info={info} first />;
   else if (route.page === "live") content = <LivePage key={query} query={query} connection={connection} lastAt={all[0]!.last_at} />;
-  else if (page === "home") content = <Projects sessions={(query && matches) || all} query={query} />;
+  else if (page === "home") content = <Projects sessions={(query && matches) || all} query={query} install={install} />;
   else if (single) content = <SessionPage key={`${single.id} ${query}`} session={single} query={query} />;
   else if (project && own.length > 0 && page === "project") content = <ProjectPage key={`${project} ${query}`} project={project} sessions={own} query={query} />;
   else if (session) content = <SessionPage key={`${session.id} ${query}`} session={session} query={query} />;
@@ -120,37 +124,27 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   return (
     <>
       <header className="top">
-        <Link to="/" className="brand">
-          <img src="/icon.svg" alt="" width="20" height="20" />
-          argon
-        </Link>
+        <div className="places">
+          <Link to="/" className="brand">
+            <img src="/icon.svg" alt="" width="20" height="20" />
+            argon
+          </Link>
+          {/* Its dot says whether this page is told of new requests. */}
+          <Link to="/live" className={`to-live ${connection}`} aria-current={route.page === "live" ? "page" : undefined} title="The requests of all projects, as they happen">
+            <span role="status">{connection === "offline" ? "Not connected" : "Live"}</span>
+          </Link>
+        </div>
         <div className="bar">
-          <nav aria-label="Breadcrumb">
-            {project && (page === "project" ? <span aria-current="page">{project}</span> : <Link to={projectPath(project)}>{project}</Link>)}
-            {session && (
-              <>
-                {route.page === "session" ? <span aria-current="page">{session.title}</span> : <Link to={`/session/${session.id}`}>{session.title}</Link>}
-                {route.page === "request" && <span aria-current="page">#{route.id}</span>}
-                {route.page === "compare" && <span aria-current="page">#{route.a} and #{route.b}</span>}
-              </>
-            )}
-          </nav>
+          {session && (
+            <nav aria-label="Breadcrumb">
+              <Link to={projectPath(session.project)}>{session.project}</Link>
+              {route.page !== "session" && <Link to={`/session/${session.id}`}>{session.title}</Link>}
+            </nav>
+          )}
           {open && <SessionHead key={open.id} session={open} />}
-          {info?.install && (route.page === "home" || route.page === "install") && (
-            <Link to="/install" className="top-link" aria-current={route.page === "install" ? "page" : undefined}>
-              Install the CLI
-            </Link>
-          )}
-          {all && all.length > 0 && (
-            <Link to="/live" className="top-link" aria-current={route.page === "live" ? "page" : undefined}>
-              Live
-            </Link>
-          )}
+          {page === "project" && install}
           <SearchBox value={query} onChange={onQuery} />
           <LookMenu />
-          <span className={`connection ${connection}`} role="status" aria-label={connectionText[connection]} title={connectionText[connection]}>
-            {connection !== "live" && connectionText[connection]}
-          </span>
         </div>
       </header>
       <main className="layout" data-page={page}>
