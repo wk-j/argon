@@ -177,10 +177,12 @@ right page to be open.
 - **Request**: headers, bodies, checks, timing, and the request as Hurl.
 - **Compare**: every try of the same request, and what changed between two of them.
 - **Live**: the last minute of every project. A request rises while it waits, on a logarithmic scale of the time to
-  answer, and drifts left once it was answered, so one that hangs is seen by its height. A quick failure does not
-  stand out there, so a list beside it has what went wrong in the last hour. The first of those opens by itself; after
-  that only the reader chooses. Pause stops the page, not the requests. When the connection is lost the page stands
-  still, since a request may have been answered unseen.
+  answer, and drifts left once it was answered, so one that hangs is seen by its height. One that is answered within a
+  second appears with its answer: rising and listing it for a moment would only make the page restless. For the same
+  reason the chart keeps its height, rows slide to their place, and the browser's compositor does the drifting. A quick
+  failure does not stand out there, so a list below it has what went wrong in the last hour. The first of those opens by
+  itself; after that only the reader chooses. Pause stops the page, not the requests. When the connection is lost the
+  page stands still, since a request may have been answered unseen.
 
 The page has no boxes. It has three surfaces, each lighter than the one it lies on: the desk, a sheet, and what was
 opened on the sheet. A chosen row has a bold name and the colour of the surface it opened, and runs into it, so session,

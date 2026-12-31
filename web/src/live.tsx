@@ -67,7 +67,7 @@ interface Look {
   ids: number[];
 }
 
-/** What is unusual: being sent, longest first; then what went wrong; then what was slow. */
+/** What went wrong, was slow, or is being sent, latest first: a row stays where it is when its request is answered. */
 function worthALook(recent: Exchange[], troubles: Exchange[]): Look[] {
   const one = (e: Exchange): Look => ({ key: String(e.id), latest: e, ids: [e.id] });
   const groups = new Map<string, Look>();
@@ -77,11 +77,8 @@ function worthALook(recent: Exchange[], troubles: Exchange[]): Look[] {
     if (group) group.ids.push(e.id);
     else groups.set(key, { key, latest: e, ids: [e.id] });
   }
-  return [
-    ...recent.filter(isSending).reverse().map(one),
-    ...groups.values(),
-    ...recent.filter((e) => e.outcome === "passed" && e.duration_ms >= slow).map(one),
-  ];
+  const others = recent.filter((e) => isSending(e) || (e.outcome === "passed" && e.duration_ms >= slow)).map(one);
+  return [...groups.values(), ...others].sort((a, b) => b.latest.created_at - a.latest.created_at);
 }
 
 /** Every request as it happens, of all projects. */
@@ -123,7 +120,7 @@ export function LivePage({ query, connection, lastAt }: { query: string; connect
           </button>
         </header>
         <Field items={items} opened={opened} onOpen={open} running={running} offline={offline} lastAt={lastAt} />
-        {looks.length > 0 && <Looks looks={looks} opened={opened} onOpen={open} running={running} />}
+        <Looks looks={looks} opened={opened} onOpen={open} running={running} />
       </div>
       <section className="opened" aria-label="Opened request" key={opened}>
         {opened === undefined ? (
@@ -156,14 +153,15 @@ function Facts({ items, running, offline, cut }: { items: Exchange[]; running: b
   const now = useClock(1000, running);
   if (offline) return <p className="facts">Not connected. This is how it was at {time(now)}.</p>;
   const current = items.filter((e) => isSending(e) || endOf(e) > now - span);
-  const sending = current.filter(isSending).length;
+  // Quick ones would come and go in here. Last, so that nothing moves when it changes.
+  const sending = current.filter((e) => isSending(e) && now - e.created_at >= slow).length;
   return (
     <p className="facts">
       {[
-        sending && `${sending} being sent`,
         current.length > 0 && plural(new Set(current.map((e) => hostOf(e.url))).size, "API"),
         current.length > 0 && plural(new Set(current.map((e) => e.project)).size, "project"),
         cut && `only the newest ${atMost} are shown`,
+        sending > 0 && `${sending} being sent`,
       ]
         .filter(Boolean)
         .join("  ·  ")}
@@ -199,7 +197,10 @@ function Field({ items, opened, onOpen, running, offline, lastAt }: FieldProps) 
   const sending = useMemo(() => items.filter(isSending).reverse(), [items]); // longest first
   const finished = useMemo(() => items.filter((e) => !isSending(e)), [items]);
   const latest = useMemo(() => finished.reduce((last, e) => Math.max(last, endOf(e)), 0), [finished]);
-  const now = useClock(calm.matches ? 1000 : 0, running, sending.length ? undefined : latest + span);
+  const chosen = items.find((e) => e.id === opened);
+  // Each frame is drawn only while a slow request rises. What was answered is moved by the browser itself.
+  const rising = sending.some((e) => Date.now() - e.created_at >= slow);
+  const now = useClock(calm.matches ? 1000 : rising ? 0 : sending.length ? 100 : 500, running, sending.length ? undefined : latest + span);
   const waited = (e: Exchange) => Math.max(0, now - e.created_at);
 
   const left = 60;
@@ -211,12 +212,53 @@ function Field({ items, opened, onOpen, running, offline, lastAt }: FieldProps) 
   const x = (at: number) => right - ((now - at) / span) * width;
   const y = (ms: number) => heightOf(ms, ceiling, top, bottom);
 
+  const scale = useMemo(
+    () => (
+      <svg width={size.width} height={size.height} aria-hidden="true">
+        <text className="tick" x="10" y="14">
+          Time to answer
+        </text>
+        {steps.map(([ms, label]) => {
+          if (ms > ceiling) return null;
+          const at = heightOf(ms, ceiling, top, bottom);
+          return (
+            <g key={ms}>
+              <path className="grid" d={`M${left} ${at}H${right}`} />
+              <text className="tick" x="10" y={at + 4}>
+                {label}
+              </text>
+            </g>
+          );
+        })}
+        {[60, 45, 30, 15, 0].map(
+          (s) =>
+            (width > narrow || s % 30 === 0) && (
+              <text key={s} className="tick" x={right - (s / 60) * width} y={bottom + 28} textAnchor={s === 60 ? "start" : s ? "middle" : "end"}>
+                {s ? `${s} s ago` : "now"}
+              </text>
+            ),
+        )}
+      </svg>
+    ),
+    [size, width, right, bottom, ceiling],
+  );
   // Drawn once for each list and then only moved: x is counted from the latest end.
   const marks = useMemo(
     () => width > 0 && <Marks finished={finished} from={latest} width={width} ceiling={ceiling} top={top} bottom={bottom} opened={opened} />,
     [finished, latest, width, ceiling, bottom, opened],
   );
-  const chosen = items.find((e) => e.id === opened);
+  const past = useRef<HTMLDivElement>(null);
+  const stood = running && !calm.matches ? undefined : now;
+  useLayoutEffect(() => {
+    if (!past.current || !latest) return;
+    // From the time of this frame, so that a new list goes on exactly where the one before it was.
+    const frame = Number(document.timeline.currentTime);
+    const from = right - (((stood ?? Date.now() - performance.now() + frame) - latest) / span) * width;
+    const to = stood === undefined ? from - 1.1 * width : from;
+    const drift = past.current.animate({ transform: [`translateX(${from}px)`, `translateX(${to}px)`] }, { duration: 1.1 * span, fill: "forwards" });
+    drift.startTime = frame;
+    return () => drift.cancel();
+  }, [latest, right, width, stood]);
   const visible = sending.length > 0 || latest > now - span;
 
   const choose = (event: MouseEvent) => {
@@ -240,10 +282,23 @@ function Field({ items, opened, onOpen, running, offline, lastAt }: FieldProps) 
     if (next) onOpen(next.id);
   };
 
-  let labelled = Number.NEGATIVE_INFINITY; // sending is sorted from the top down
+  // Quick ones are answered before there is anything to read. They appear with their answer.
+  const climbing = sending.filter((e) => waited(e) >= slow);
+  let labelled = Number.NEGATIVE_INFINITY; // climbing is sorted from the top down
   return (
     // biome-ignore lint: the arrow keys do what a click does
     <div ref={box} className="field-box" tabIndex={0} role="group" aria-label="Requests of the last minute. The left and right arrow keys choose one." onClick={choose} onKeyDown={step}>
+      {width > 0 && scale}
+      <div className="field-past">
+        <div ref={past}>
+          <svg aria-hidden="true">
+            {marks}
+            {width > 0 && chosen && !isSending(chosen) && (
+              <Callout exchange={chosen} x={((endOf(chosen) - latest) / span) * width} y={y(chosen.duration_ms)} at={x(endOf(chosen))} left={left} right={right} bottom={bottom} />
+            )}
+          </svg>
+        </div>
+      </div>
       {width > 0 && (
         <svg width={size.width} height={size.height} aria-hidden="true" className={offline ? "unsure" : undefined}>
           <defs>
@@ -260,30 +315,8 @@ function Field({ items, opened, onOpen, running, offline, lastAt }: FieldProps) 
               <rect x={left} y="0" width={width + 24} height={size.height} fill="url(#leaving)" />
             </mask>
           </defs>
-          <text className="tick" x="10" y="14">
-            Time to answer
-          </text>
-          {steps.map(
-            ([ms, label]) =>
-              ms <= ceiling && (
-                <g key={ms}>
-                  <path className="grid" d={`M${left} ${y(ms)}H${right}`} />
-                  <text className="tick" x="10" y={y(ms) + 4}>
-                    {label}
-                  </text>
-                </g>
-              ),
-          )}
-          {[60, 45, 30, 15, 0].map(
-            (s) =>
-              (width > narrow || s % 30 === 0) && (
-                <text key={s} className="tick" x={right - (s / 60) * width} y={bottom + 28} textAnchor={s === 60 ? "start" : s ? "middle" : "end"}>
-                  {s ? `${s} s ago` : "now"}
-                </text>
-              ),
-          )}
           <g mask="url(#minute)">
-            {sending.map((e, i) => {
+            {climbing.map((e, i) => {
               const line = climb(waited(e), right, width, y);
               return (
                 <g key={e.id} className="climbing">
@@ -292,9 +325,8 @@ function Field({ items, opened, onOpen, running, offline, lastAt }: FieldProps) 
                 </g>
               );
             })}
-            <g transform={`translate(${x(latest)} 0)`}>{marks}</g>
           </g>
-          {sending.map((e) => {
+          {climbing.map((e) => {
             const ms = waited(e);
             const at = y(ms);
             const main = labelled === Number.NEGATIVE_INFINITY;
@@ -317,9 +349,6 @@ function Field({ items, opened, onOpen, running, offline, lastAt }: FieldProps) 
               </g>
             );
           })}
-          {chosen && !isSending(chosen) && x(endOf(chosen)) > left - 6 && (
-            <Callout exchange={chosen} x={x(endOf(chosen))} y={y(chosen.duration_ms)} left={left} right={right} bottom={bottom} />
-          )}
         </svg>
       )}
       {!visible && (
@@ -396,15 +425,28 @@ function Shape({ outcome, x, y, big }: { outcome: Exchange["outcome"]; x: number
   return <circle className="solid" cx={x} cy={y} r={big ? 7 : 4.5} />;
 }
 
+interface CalloutProps {
+  exchange: Exchange;
+  /** Where its mark is among the others, which are moved together. */
+  x: number;
+  y: number;
+  /** Where the mark is in the field. */
+  at: number;
+  left: number;
+  right: number;
+  bottom: number;
+}
+
 /** Names the chosen request, beside its mark. */
-function Callout({ exchange: e, x, y, left, right, bottom }: { exchange: Exchange; x: number; y: number; left: number; right: number; bottom: number }) {
+function Callout({ exchange: e, x, y, at, left, right, bottom }: CalloutProps) {
   const words = useRef<SVGGElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => setWidth(words.current!.getBBox().width + 28), [e]);
   // On the side where time has passed, so that it does not cover what is being sent; or on the other; or above or below.
-  const before = x - width - 22 >= left;
-  const beside = before || x + 22 + width <= right;
-  const boxX = before ? x - width - 22 : Math.min(x + 22, right - width);
+  const before = at - width - 22 >= left + 48; // clear of where the field fades
+  const beside = before || at + 22 + width <= right;
+  // Above or below, it goes from one end of the field to the other as its mark does.
+  const boxX = before ? x - width - 22 : beside ? x + 22 : Math.round(x - ((at - left) / (right - left)) * width);
   const boxY = beside ? Math.min(y - 23, bottom - 36) : y > 70 ? y - 66 : y + 20;
   return (
     <g className={`callout ${tones[e.outcome]}`}>
@@ -423,8 +465,26 @@ function Callout({ exchange: e, x, y, left, right, bottom }: { exchange: Exchang
   );
 }
 
-function Looks({ looks, opened, onOpen, running }: { looks: Look[]; opened?: number; onOpen: (id: number) => void; running: boolean }) {
-  const now = useClock(100, running && looks.some((l) => isSending(l.latest)));
+function Looks({ looks: all, opened, onOpen, running }: { looks: Look[]; opened?: number; onOpen: (id: number) => void; running: boolean }) {
+  const now = useClock(100, running && all.some((l) => isSending(l.latest))); // a request is listed once it is slow
+  const looks = all.filter(({ latest: e }) => !isSending(e) || now - e.created_at >= slow);
+  // Rows slide to their new place.
+  const list = useRef<HTMLUListElement>(null);
+  const before = useRef(new Map<string, number>());
+  const order = looks.map((l) => l.key).join("\n");
+  useLayoutEffect(() => {
+    const places = new Map<string, number>();
+    for (const [i, row] of [...(list.current?.children ?? [])].entries()) {
+      const { key } = looks[i]!;
+      const top = (row as HTMLElement).offsetTop;
+      places.set(key, top);
+      if (calm.matches || before.current.size === 0) continue;
+      const was = before.current.get(key);
+      if (was === undefined) row.animate({ opacity: [0, 1] }, 200);
+      else if (was !== top) row.animate({ transform: [`translateY(${was - top}px)`, "none"] }, { duration: 200, easing: "ease-out" });
+    }
+    before.current = places;
+  }, [order]);
   const step = (event: KeyboardEvent) => {
     const by = { ArrowUp: "previousElementSibling", ArrowDown: "nextElementSibling" }[event.key] as "previousElementSibling" | "nextElementSibling" | undefined;
     if (!by) return;
@@ -433,10 +493,11 @@ function Looks({ looks, opened, onOpen, running }: { looks: Look[]; opened?: num
     button?.focus();
     button?.click();
   };
+  if (looks.length === 0) return null;
   return (
     <section className="looks">
       <h2 title="Slow in the last minute, or went wrong in the last hour">Worth a look</h2>
-      <ul onKeyDown={step}>
+      <ul onKeyDown={step} ref={list}>
         {looks.map(({ key, latest: e, ids }) => (
           <li key={key}>
             <button type="button" className="row with-mark" aria-current={ids.some((id) => id === opened) ? "true" : undefined} onClick={() => onOpen(e.id)} title={`${e.why}, ${e.project}, ${dateTime(e.created_at)}`}>
