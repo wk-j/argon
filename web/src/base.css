@@ -1,0 +1,76 @@
+/* Later layers win over earlier ones, whatever their selectors: a page may place a component, and a component never depends on a page. */
+@layer base, components, pages, shell;
+
+@layer base {
+  :root {
+    --sans: "Bai Jamjuree Taper", system-ui, "Noto Sans Thai", sans-serif;
+    --mono: "M PLUS Code Taper", ui-monospace, Menlo, Consolas, monospace;
+    --bar: 60px;
+    --top: var(--bar); /* how much of the window the top bar takes; more where it has views to choose from */
+    /* Three levels, each lighter than the one it lies on: the desk, a sheet, and what was opened on the sheet. */
+    --desk: var(--color-bg-canvas);
+    --sheet: var(--color-bg-surface-low);
+    --opened: var(--color-bg-surface);
+    --field: var(--color-bg-surface); /* what can be typed in */
+    --curve: 14px;
+    --press: 82px; /* the main button of a page */
+  }
+  * { box-sizing: border-box; }
+  html {
+    scrollbar-gutter: stable; /* a short page is as wide as a long one */
+    view-transition-name: none; /* .app is all there is */
+  }
+  body {
+    margin: 0;
+    background: var(--desk);
+    color: var(--color-text-primary);
+    font: 14px/1.45 var(--sans);
+    font-variant-numeric: tabular-nums;
+  }
+  h1, h2, h3, p, ul, ol, pre { margin: 0; padding: 0; }
+  ul, ol { list-style: none; }
+  code, pre { font-family: var(--mono); font-size: 13.5px; }
+  a { color: var(--color-status-running-text); text-decoration: none; text-underline-offset: 2px; }
+  a:not([class]):hover { text-decoration: underline; }
+  p a { font-weight: 600; }
+  img { display: block; }
+  :focus-visible { outline: 2px solid var(--color-status-running-line); outline-offset: 2px; }
+  button, .button {
+    display: inline-block;
+    padding: 5px 13px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--color-bg-well);
+    color: var(--color-text-primary);
+    font: 600 13px/1.4 var(--sans);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  button:hover, .button:hover { background: var(--color-bg-neutral); }
+  button[aria-pressed="true"] { background: var(--color-status-running-bg); color: var(--color-status-running-text); }
+  /*
+   * One page fades into the next. Both are pictures of .app, laid where the new page is, so the old one is moved back to
+   * where it was scrolled to. What is the same in both does not change while they fade.
+   */
+  ::view-transition { pointer-events: none; }
+  /* Only the name: the pictures inherit the rest, and without its fill mode the old one is back for a frame at the end. */
+  ::view-transition-group(*) { animation-name: none; animation-duration: 0.14s; }
+  ::view-transition-old(*) { translate: 0 var(--left-at); }
+  /* Only when the next page takes long */
+  .app[aria-busy="true"] .content { opacity: 0.6; transition: opacity 0.2s 0.3s; }
+  /* What became of something. Whatever is in it can use the colours, too. */
+  .pass { --text: var(--color-status-pass-text); color: var(--text); --bg: var(--color-status-pass-bg); --line: var(--color-status-pass-line); }
+  .fail { --text: var(--color-status-fail-text); color: var(--text); --bg: var(--color-status-fail-bg); --line: var(--color-status-fail-line); }
+  .quiet { --text: var(--color-status-quiet-text); color: var(--text); --bg: var(--color-status-quiet-bg); --line: var(--color-status-quiet-line); }
+  .blocked { --text: var(--color-status-blocked-text); color: var(--text); --bg: var(--color-status-blocked-bg); --line: var(--color-status-blocked-line); }
+  .running { --text: var(--color-status-running-text); color: var(--text); --bg: var(--color-status-running-bg); --line: var(--color-status-running-line); }
+  button:disabled { opacity: 0.55; cursor: default; }
+  @media (max-width: 800px) {
+    :root { --press: 66px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
+    ::view-transition-old(*) { display: none; }
+  }
+}

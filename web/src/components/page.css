@@ -1,0 +1,35 @@
+@layer components {
+  .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 28px; padding: 18px 24px 8px; }
+  .page-head > div:first-child { flex: 1 1 320px; min-width: 0; }
+  .page-head h1 { font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
+  .page-head h1 code { font-size: 18px; }
+  .page-head p { margin-top: 4px; color: var(--color-text-secondary); font-size: 13px; white-space: pre-wrap; }
+  .page-head .target { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--color-text-primary); }
+  .page-head .target code { overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 8px; }
+
+  .part { padding: 10px 24px 12px; }
+  .part > h2, .part > summary { margin-bottom: 8px; font-size: 12px; font-weight: 700; color: var(--color-text-secondary); }
+  .part > h2 { display: flex; justify-content: space-between; }
+  .part > h2 span { font-weight: 400; }
+  .part > summary { cursor: pointer; }
+  .part:not([open]) > summary { margin: 0; }
+
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+
+  .list-and-page { display: grid; grid-template-columns: minmax(260px, 2fr) minmax(0, 3.3fr); align-items: start; }
+  /* What was opened lies on the sheet, and the chosen row runs into it. */
+  .opened { align-self: stretch; min-width: 0; padding-bottom: 8px; border-radius: 20px 0 24px 20px; background: var(--opened); }
+  /* Starts below the round corner of what was opened, which the first row could not run into. */
+  .list-and-page > .list { top: calc(var(--top) + 20px); max-height: calc(100vh - var(--top) - 44px); margin-top: 20px; padding-left: 14px; }
+
+  @media (max-width: 1100px) {
+    .list-and-page { grid-template-columns: minmax(0, 1fr); }
+    .list-and-page > .list { position: static; order: 2; max-height: none; margin-top: 0; padding: 14px 14px 20px; }
+    .opened { border-radius: 24px; }
+  }
+  @media (max-width: 800px) {
+    .page-head { padding: 18px 20px 8px; }
+    .pair { grid-template-columns: minmax(0, 1fr); }
+  }
+}

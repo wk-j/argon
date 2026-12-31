@@ -1,0 +1,5 @@
+@layer components {
+  .coil { display: block; }
+  .coil rect { fill: color-mix(in oklab, var(--color-status-running-line) 24%, var(--sheet)); }
+  .coil path { fill: none; stroke: var(--color-status-running-line); stroke-width: 1.8; stroke-linecap: round; }
+}

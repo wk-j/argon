@@ -1,0 +1,7 @@
+@layer shell {
+  .session-facts { margin: 2px 6px 12px; font-size: 13.5px; }
+  .session-facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 2px 0; }
+  .session-facts dt { color: var(--color-text-secondary); }
+  .session-facts dd { margin: 0; text-align: right; }
+  .menu > .problem { margin-top: 8px; }
+}

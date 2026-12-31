@@ -1,0 +1,3 @@
+@layer components {
+  .trend rect { fill: var(--line, var(--color-border-default)); }
+}

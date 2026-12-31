@@ -1,0 +1,25 @@
+@layer components {
+  /* Checks: what was looked at, and its value. One mark is for all that passed; only what failed has a colour. */
+  .check { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding: 4px 16px 4px 44px; }
+  .check > code { min-width: 0; max-width: 100%; color: var(--color-text-primary); overflow-wrap: anywhere; }
+  .check > code > span, .check > .found { color: var(--color-text-secondary); }
+  .check > .found { margin-left: auto; text-align: right; }
+  .check b { color: var(--color-text-primary); }
+  .check.fail { background: var(--bg); }
+  .check.fail > code:not(.found) { font-weight: 700; }
+  .check .got { margin-left: 8px; }
+  .check.long > .found { flex: 0 0 calc(100% - 28px); text-align: left; }
+  .check.long .got { display: block; margin: 0; }
+  .check .got b { color: var(--color-status-fail-text); }
+  .check:has(> .icon) { padding-block: 7px; padding-left: 16px; }
+  .check > .icon + code { max-width: calc(100% - 28px); }
+  .checks .icon { color: var(--color-status-pass-text); }
+  .checks .fail .icon { color: var(--color-status-fail-text); }
+  .checks summary { display: flex; align-items: center; gap: 14px; padding: 7px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .checks summary:focus-visible { border-radius: 16px; outline-offset: -2px; }
+  .checks summary::-webkit-details-marker { display: none; }
+  .checks summary .icon:last-child { margin-left: auto; color: var(--color-text-secondary); }
+  .checks details[open] > summary .icon:last-child { transform: rotate(90deg); }
+  .checks details > ul { padding-bottom: 8px; }
+  .checks:has(+ .well):not(:has(> ul:last-child > .fail))::after { content: ""; display: block; height: 1px; margin: 0 16px; background: var(--color-border-default); opacity: 0.6; }
+}

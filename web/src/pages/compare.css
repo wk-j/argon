@@ -1,0 +1,4 @@
+@layer pages {
+  .compared { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 15px; }
+  .compared > span:nth-child(2) { flex: 1; font-size: 12px; font-weight: 400; color: var(--color-text-secondary); white-space: pre; }
+}

@@ -1,0 +1,5 @@
+@layer components {
+  .hand-over { display: flex; align-items: center; gap: 18px; white-space: nowrap; }
+  .hand-over > .caption { font-size: 14px; }
+  .hand-over > .caption > strong { font-size: 17px; line-height: 1.35; }
+}

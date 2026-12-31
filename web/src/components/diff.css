@@ -1,0 +1,5 @@
+@layer components {
+  .diff { min-width: 0; padding: 12px 0; border-radius: 16px; background: var(--color-bg-well); font: 13.5px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .diff > div { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; padding: 0 16px; background: var(--bg, none); }
+  .diff > div > span:first-child { font-weight: 700; }
+}

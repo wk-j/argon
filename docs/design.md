@@ -242,6 +242,39 @@ conflict. A kind that nobody expected of a resource is a gap, but only where it 
 read cannot have a conflict, one without an ID in its path cannot be missing, and "not allowed" needs a sign that the API
 knows who asks. Each gap is a button that copies the task to try it.
 
+### Components
+
+`web/src` has four layers, and each imports only from those before it:
+
+1. `lib/`: data, words and measures, without any markup.
+2. `components/`: what pages are made of. A component knows no page, and gets all it shows from its props.
+3. `pages/`: one file for each page, and more where a part of it is large. A page never imports another page.
+4. `shell/`: what stays while pages change: the top bar, the sessions at the side, and the menus.
+
+The styles of a component are in a file of the same name beside it. CSS layers have the same order (`base`, `components`,
+`pages`, `shell`), so a page can place a component without a stronger selector, and no file has to be loaded before
+another. What differs from place to place is a prop, or a variable such as `--rim` that the place sets. The outcome is a
+class (`pass`, `fail`, `quiet`, `blocked`, `running`) that sets `--text`, `--bg` and `--line`, so no component lists the
+outcomes.
+
+What is needed is often there already:
+
+| For | Components |
+| --- | --- |
+| Going somewhere | `Link`, `ArrowLink` |
+| Doing something | `IconButton`, `Press`, `Segments`, `Actions`, `Menu`, `SearchBox`, `FilterField` |
+| Handing it to an agent | `HandOver`, `AllWell`, `CopyForAgent`, `CopyButton` |
+| Naming a request | `Why`, `RequestLine`, `Facts`, `Safe`, `Face`, `Faces` |
+| What became of it | `ResultPill`, `Pill`, `Verdict`, `Change`, `HowOpen`, `OpenLine` |
+| What was sent and received | `ExchangeDetails`, `CheckSummary`, `Proof`, `HeaderList`, `BodyText`, `Diff` |
+| The parts of a page | `PageHead`, `QuestionHead`, `Part`, `Pair`, `ListAndPage`, `Row`, `Foot`, `RailFoot` |
+| Surfaces | `Block`, `Well`, `Problem` |
+| Lines | `Threads`, `Thread`, `Beads`, `Coil`, `Track`, `Trend` |
+| Numbers and notes | `Stats`, `Stat`, `Caption`, `Tag` |
+| Nothing to show yet | `Notice`, `Loading`, `Failure`, `More` |
+
+A `button` needs no component: the element itself has the style, and `.button` gives it to a link.
+
 ### Style
 
 The page has no boxes. It has three surfaces, each lighter than the one it lies on: the desk, a sheet, and what was
@@ -277,7 +310,7 @@ address and the scroll position change together with the page.
 There are six themes, each for light and dark: Argon, Paper, Slate, Moss, Plum and Contrast. Argon applies until another
 is chosen. The button beside the search chooses one, and light, dark or what the system says. The choice stays in the
 browser. A theme is a block of colours in
-`web/src/themes.css` and its name in `web/src/look.tsx`; it changes no layout. What passed, failed or got no response
+`web/src/themes.css` and its name in `web/src/shell/look-menu.tsx`; it changes no layout. What passed, failed or got no response
 keeps its colour in all of them. Text needs a contrast of 4.5:1 on every surface, and 7:1 in Contrast.
 
 The page can pin and delete sessions; it changes nothing else. Bodies are always shown as text, never HTML, under a

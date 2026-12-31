@@ -1,0 +1,40 @@
+@layer pages {
+  .gaps > .threads { z-index: 0; }
+  .gaps h2 { font-size: 31px; line-height: 1.24; text-wrap: balance; }
+  .gaps { position: relative; flex: 1 0 auto; padding: 14px 24px 10px; }
+  .gaps > header { padding: 4px 8px 0; }
+  .gaps > header p { max-width: 90ch; margin-top: 2px; color: var(--color-text-secondary); font-size: 15px; }
+  .gaps > .kinds, .gaps li { display: grid; grid-template-columns: 40px 126px repeat(5, minmax(0, 1fr)) 124px; align-items: center; padding: 0 78px 0 8px; }
+  .gaps > .kinds { margin-top: 30px; }
+  .kinds > span { white-space: nowrap; display: grid; justify-items: center; font-size: 15px; line-height: 1.35; }
+  .kinds > :first-child { grid-column: 3; }
+  .kinds code { color: var(--color-text-secondary); font-size: 13px; }
+  .gaps li { position: relative; z-index: 1; min-height: 62px; }
+  .gaps li h3 { overflow: hidden; width: fit-content; max-width: 100%; padding-left: 14px; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
+  .gaps li small { padding-left: 14px; font-size: 14.5px; white-space: nowrap; width: fit-content; }
+  .gaps small.missing { color: var(--color-status-quiet-text); font-weight: 700; }
+  [data-cell] { display: grid; justify-items: center; }
+  .asked-bead { position: relative; display: grid; place-items: center; border-radius: 50%; background: var(--color-status-running-line); box-shadow: 0 0 0 4px var(--sheet); color: var(--sheet); font-size: 14px; font-weight: 700; }
+  .asked-bead:hover { background: var(--color-status-running-text); }
+  .asked-bead > b { position: absolute; top: -13px; right: -14px; padding: 0 5px; border: 3px solid var(--sheet); border-radius: 13px; background: var(--color-status-fail-line); font-size: 12px; line-height: 16px; text-align: center; box-sizing: content-box; min-width: 8px; }
+  .hole-button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 2.5px dashed var(--color-status-quiet-line); border-radius: 50%; background: var(--sheet); color: var(--color-status-pass-text); }
+  .hole-button:hover { border-style: solid; background: var(--color-status-quiet-bg); }
+  .report > .rail-foot > .caption { position: relative; z-index: 1; margin-right: auto; padding-left: 32px; font-size: 14.5px; }
+  .report > .rail-foot > .caption > strong { font-size: 17px; }
+  @media (max-width: 1100px) {
+    .gaps > .kinds, .gaps li { grid-template-columns: 40px 104px repeat(5, minmax(0, 1fr)) 118px; padding-right: 56px; }
+    .kinds > span { font-size: 14px; }
+    .report > .rail-foot > .caption { display: none; }
+  }
+  @media (max-width: 800px) {
+    .gaps { padding-inline: 14px; }
+    .gaps h2 { font-size: 24px; }
+    .gaps > .kinds { display: none; }
+    .gaps li { grid-template-columns: 40px repeat(5, minmax(0, 1fr)); row-gap: 8px; padding: 0 36px 0 4px; margin-top: 22px; }
+    .gaps li > :is(.face, h3, small) { grid-row: 1; }
+    .gaps li h3 { grid-column: 2 / span 3; }
+    .gaps li small { grid-column: 5 / -1; justify-self: end; font-size: 13px; }
+    .gaps li > [data-cell] { grid-row: 2; }
+    .gaps li > [data-cell]:nth-child(3) { grid-column: 1 / span 2; }
+  }
+}

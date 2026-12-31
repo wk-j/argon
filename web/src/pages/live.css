@@ -1,0 +1,76 @@
+@layer pages {
+  .watching { display: flex; flex-direction: column; }
+  .lines { position: relative; flex: 1 0 auto; }
+  .axis { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .axis text { fill: var(--color-text-secondary); font: 400 13px var(--sans); }
+  .axis .now { fill: var(--color-text-primary); font-weight: 700; }
+  .axis path { fill: none; stroke: var(--color-border-default); stroke-width: 1.5; stroke-dasharray: 2 7; stroke-linecap: round; }
+  .line { position: absolute; inset-inline: 0; animation: arrive 0.3s; }
+  @keyframes arrive { from { opacity: 0; } }
+  .line > header { position: absolute; top: calc(var(--line-at) - 17px); left: -240px; display: grid; width: 224px; color: var(--color-text-secondary); font-size: 14px; }
+  .line > header > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .line > header > a { color: inherit; }
+  .line > header h2 { font-size: 20px; line-height: 1.4; }
+  .line > header h2 a { color: var(--color-text-primary); }
+  .line > header a:hover { text-decoration: underline; }
+  .quieter > header { top: calc(var(--line-at) - 12px); display: flex; align-items: baseline; gap: 12px; font-size: 13px; }
+  .quieter > header h2 { font-size: 16px; }
+  .quieter > header h2 a { color: var(--color-text-secondary); }
+  .quieter > header > span { flex: 1 0 auto; }
+  .trunk-line { position: absolute; top: calc(var(--line-at) - 2px); left: 0; width: var(--now); height: 4px; border-radius: 0 2px 2px 0; background: linear-gradient(90deg, transparent, var(--color-status-running-line) 90px); }
+  .silent .trunk-line { background: linear-gradient(90deg, transparent, var(--color-border-default) 90px); }
+  .at-now { position: absolute; top: calc(var(--line-at) - 5.5px); left: calc(var(--now) - 5.5px); width: 11px; height: 11px; border-radius: 50%; background: var(--color-status-running-line); }
+  .at-now::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; background: inherit; opacity: 0.3; animation: glow 1.6s ease-in-out infinite; }
+  @keyframes glow { 50% { opacity: 0.1; } }
+  .silent .at-now { background: var(--color-border-default); }
+  .silent .at-now::before { content: none; }
+  .count { position: absolute; top: calc(var(--line-at) - 10px); left: var(--words); width: var(--room); overflow: hidden; color: var(--color-text-secondary); text-overflow: ellipsis; white-space: nowrap; }
+  .past { position: absolute; inset: -60px auto 0 0; width: var(--now); overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 90px); }
+  .past[data-near] { cursor: pointer; }
+  .past:focus-visible { border-radius: 14px; outline-offset: -2px; }
+  .past > div, .over > div { position: absolute; top: 60px; left: 0; width: 1px; height: 0; will-change: transform; }
+  .over { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  .over > div { top: 0; }
+  .past svg:not(.face) { position: absolute; top: var(--line-at); left: 0; width: 1px; height: 1px; overflow: visible; }
+  .past .halo { stroke-width: 9; }
+  .dot { fill: var(--line); stroke: var(--sheet); stroke-width: 2; }
+  .dots { fill: none; stroke: var(--sheet); stroke-width: 11.2; stroke-linecap: round; }
+  .dots.running { stroke: var(--line); stroke-width: 7.4; }
+  .on-line { position: absolute; top: calc(var(--line-at) - 21px); margin-left: -21px; }
+  .mended { position: absolute; color: var(--color-text-secondary); font-size: 14px; text-align: right; white-space: nowrap; translate: -100%; }
+  .mended > * { display: block; }
+  .mended > a { color: var(--color-text-primary); font-size: 15px; }
+  .mended .change { margin-left: 12px; }
+  .over p { position: absolute; padding: 7px 14px 8px; border-radius: 14px; background: var(--opened); box-shadow: 0 4px 18px var(--color-shadow-lift); color: var(--color-text-secondary); font-size: 13px; white-space: nowrap; translate: -50% -100%; }
+  .over .why { display: block; max-width: 420px; overflow: hidden; color: var(--color-text-primary); font-size: 14px; text-overflow: ellipsis; }
+  .over b { margin-inline: 8px 4px; color: var(--text); }
+  .at-now-face { position: absolute; left: var(--now); z-index: 1; translate: -50% -50%; }
+  .waiting, .hanging { animation: arrive 0.3s; color: inherit; }
+  .waiting > .at-now-face { top: var(--line-at); }
+  .quiet .ringed.running { --line: var(--color-status-quiet-line); --bg: var(--color-status-quiet-bg); }
+  .waiting > .words { position: absolute; left: var(--words); width: var(--room); }
+  .waiting > .words > * { display: block; }
+  .waiting p { overflow: hidden; color: var(--color-text-secondary); text-overflow: ellipsis; white-space: nowrap; }
+  .timer { margin-right: 14px; color: var(--text); font-size: 28px; line-height: 1.25; }
+  .waiting b { color: var(--text); }
+  .waiting .why { overflow: hidden; color: var(--color-text-primary); font-size: 16.5px; font-weight: 700; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+  .hanging { position: absolute; inset-inline: 0; height: 0; }
+  .hanging > .words { position: absolute; top: -13px; left: var(--words); }
+  .hanging > .threads { height: 1px; }
+  @media (max-width: 800px) {
+    .axis path { display: none; }
+    .line > header { top: 14px; left: 16px; z-index: 1; display: block; width: calc(100% - 60px); }
+    .line > header h2 { font-size: 18px; }
+    .line > header > a { margin-right: 10px; }
+    .quieter > header { top: calc(var(--line-at) - 12px); display: flex; width: auto; padding-right: 14px; background: var(--sheet); }
+    .past { mask-image: linear-gradient(90deg, transparent, #000 24px); }
+    .trunk-line { mask-image: linear-gradient(90deg, transparent, #000 24px); }
+    .timer { font-size: 23px; }
+    .waiting .why { font-size: 15px; }
+    .hanging .why { font-size: 15px; }
+    .mended { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .at-now::before, .line, .waiting, .hanging { animation: none; }
+  }
+}

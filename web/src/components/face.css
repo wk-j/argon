@@ -1,0 +1,26 @@
+@layer components {
+  .creatures { position: absolute; }
+  .zzz { fill: none; stroke: var(--color-status-quiet-line); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .face { display: block; flex: none; overflow: visible; }
+  .coat-0 { --ground: #4a5fe0; --hi: #7f90ff; --lo: #2f3fb0; }
+  .coat-1 { --ground: #8b45d6; --hi: #c08bff; --lo: #6328a8; }
+  .coat-2 { --ground: #1f7fd6; --hi: #6cb8ff; --lo: #115a9f; }
+  .coat-3 { --ground: #0f8f8a; --hi: #4fd0c6; --lo: #0a6864; }
+  .coat-4 { --ground: #c94b92; --hi: #ff9ccb; --lo: #962f6a; }
+  .coat-5 { --ground: #5a7396; --hi: #a3b9d6; --lo: #3f546f; }
+  .coat-6 { --ground: #4b5f8c; --hi: #a9bbe8; --lo: #1d2946; }
+  .coat-7 { --ground: #6d4a7e; --hi: #b58fc9; --lo: #472c55; }
+  /* Neither is a shadow with a round border: Safari would cut off what is above the face of one that sleeps. */
+  /* What a face lies on may set --rim, to be cut out around it, and --behind when that is not a sheet. */
+  .rim { fill: none; stroke: var(--behind, var(--sheet)); stroke-width: var(--rim, 0); vector-effect: non-scaling-stroke; }
+  .ring { fill: var(--sheet); stroke: var(--line); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+  .ringed.gap { --line: var(--color-text-secondary); }
+  .running > .ring { animation: waiting 1.6s ease-in-out infinite; }
+  @keyframes waiting { 50% { stroke: var(--bg); stroke-width: 7px; } }
+  .faces { --rim: 4px; display: flex; align-items: center; justify-content: end; }
+  .faces > .face + .face { margin-left: -5px; }
+  .faces > small { margin-right: 6px; color: var(--color-text-secondary); font-size: 12px; }
+  @media (prefers-reduced-motion: reduce) {
+    .ring { animation: none; }
+  }
+}

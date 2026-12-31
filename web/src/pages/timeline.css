@@ -1,0 +1,47 @@
+@layer pages {
+  .timeline { display: flex; flex-direction: column; padding: 10px 24px 0; }
+  .clock { position: relative; flex: none; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .clock[data-held] { cursor: grabbing; }
+  .clock > svg { position: absolute; top: 0; left: 0; }
+  .clock > ul { position: absolute; left: 0; }
+  .clock li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; height: 40px; padding: 0 24px 0 6px; font-size: 15px; }
+  .clock li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clock li.troubled > span { font-weight: 700; }
+  .clock small { color: var(--color-text-secondary); font-size: 13px; }
+  .clock text { fill: var(--color-text-secondary); font: 400 13px var(--sans); }
+  .clock .hour tspan { fill: var(--color-text-primary); font-weight: 700; }
+  .hour-line { stroke: var(--color-border-default); stroke-dasharray: 1 5; }
+  .cut { stroke: var(--color-text-secondary); stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; opacity: 0.7; pointer-events: stroke; }
+  .ticks { fill: none; stroke: var(--line); stroke-linecap: round; }
+  .ticks.pass { stroke: var(--color-status-running-line); opacity: 0.5; }
+  .together rect { fill: var(--color-status-fail-bg); }
+  .together text { fill: var(--color-status-fail-text); font-size: 15px; font-weight: 700; }
+  .together tspan { fill: var(--color-text-secondary); font-weight: 400; }
+  .hand { width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .hand path { fill: none; stroke: var(--color-text-primary); stroke-width: 2.5; stroke-linecap: round; }
+  .hand rect { fill: var(--color-text-primary); }
+  .hand text { fill: var(--sheet); font-weight: 700; }
+  .unfold { align-self: start; order: 1; margin: 14px 0 0; }
+  .pointed { position: relative; }
+  .pointed .go { margin-block: -5px; }
+  .scores { flex: none; color: var(--color-text-secondary); white-space: pre; }
+  .scores b { margin: 0 14px 0 6px; color: var(--color-text-primary); font-size: 28px; }
+  .scores b:last-child { margin-right: 0; }
+  .scores b:is(.pass, .fail) { color: var(--text); }
+  .steps { display: grid; grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1.4fr); align-items: center; gap: 16px; padding-top: 16px; font-size: 14px; }
+  .steps strong { font-size: 16px; line-height: 1.35; }
+  .steps > .caption:only-child { grid-column: 1 / -1; }
+  .coming { position: relative; display: flex; align-items: center; gap: 18px; min-width: 0; padding-left: 28px; color: var(--color-text-secondary); }
+  .coming > .face { position: relative; }
+  .coming:has(.face)::before { content: ""; position: absolute; left: -14px; width: 40px; height: 4px; border-radius: 2px; background: var(--line); }
+  .coming > .caption { min-width: 0; }
+  .coming .why { display: block; overflow: hidden; color: var(--color-text-primary); text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 800px) {
+    .timeline { padding-inline: 14px; }
+    .clock li { grid-template-columns: 24px minmax(0, 1fr); gap: 7px; padding: 0 8px 0 0; font-size: 13.5px; }
+    .clock li > small { display: none; }
+    .steps { grid-template-columns: auto auto minmax(0, 1fr); gap: 10px 14px; padding-inline: 14px; }
+    .steps > .caption:first-child { grid-column: 1 / -1; }
+    .coming { padding-left: 22px; }
+  }
+}

@@ -1,0 +1,3 @@
+@layer components {
+  .command { display: flex; align-items: center; gap: 10px; max-width: 100%; }
+}

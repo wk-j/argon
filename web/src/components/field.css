@@ -1,0 +1,9 @@
+@layer components {
+  .field, .search { height: 30px; border-radius: 15px; background: var(--field); }
+  .field:hover, .search:hover { background: var(--color-bg-neutral); }
+  .field { min-width: 0; padding: 0 14px; border: 0; color: var(--color-text-primary); font: 13px var(--sans); }
+  .search { display: flex; align-items: center; gap: 8px; min-width: 160px; padding: 0 12px; color: var(--color-text-secondary); }
+  .search:focus-within { outline: 2px solid var(--color-status-running-line); }
+  .search > input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--color-text-primary); font: inherit; }
+  :is(.field, .search > input)::placeholder { color: var(--color-text-secondary); opacity: 1; }
+}
