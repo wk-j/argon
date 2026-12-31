@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useMemo, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import type { Cell, Detail, Outcome, Session, Stretch, TimelineData, Trouble } from "./api";
 import { Face } from "./creatures";
 import { count, date, duration, minute, plural, resourceName, sameDay, span, target, time, tones } from "./format";
@@ -13,6 +13,15 @@ const rowHeight = 40;
 const head = 62;
 /** Between the rows and the request that the hand points at. */
 const foot = 56;
+
+/** While the hand is dragged, the request below it changes at most this often, so that each has time to load. */
+const pause = 80;
+/** How long the hand takes to its request when it is let go. */
+const settle = 160;
+/** What is told of requests at the same time: the worst. */
+const weight: Record<Outcome, number> = { failed: 3, no_response: 2, blocked: 1, sending: 0, passed: 0 };
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 const steps = [1, 5, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10_800, 21_600, 43_200, 86_400].map((s) => s * 1000);
 
@@ -32,6 +41,12 @@ interface Point {
   row: number;
 }
 
+/** The time at a place among the columns. Time that was left out counts as the end of what is before it. */
+function timeAt({ stretches }: TimelineData, column: number) {
+  const s = stretches.findLast((one) => one.column <= column) ?? stretches[0]!;
+  return s.from + Math.min(1, Math.max(0, (column - s.column) / s.columns)) * (s.to - s.from);
+}
+
 /** Every resource on one clock. What broke together stands in one column. */
 export function TimelinePage({ project, session }: { project: string; session?: Session }) {
   const { data, error } = useApi<TimelineData>(`/api/timeline?${new URLSearchParams({ project, ...(session && { session: String(session.id) }) })}`);
@@ -39,6 +54,17 @@ export function TimelinePage({ project, session }: { project: string; session?: 
   const [unfolded, setUnfolded] = useState(false);
   const [box, width] = useMeasure((e: HTMLDivElement) => e.clientWidth, 0, [!data]);
   const move = (to: Point) => startTransition(() => setPoint({ id: to.id, column: to.column, row: to.row }));
+  // Where the hand is while it is dragged. After that it waits there until its request has loaded.
+  const [held, setHeld] = useState<{ x: number; until?: number }>();
+  if (held?.until !== undefined && held.until === point?.id) setHeld(undefined);
+  const drag = useRef<{ from?: number; offset: number; moved: boolean; x: number; to?: Point; timer: number; frame: number }>({ offset: 0, moved: false, x: 0, timer: 0, frame: 0 });
+  /** Goes to a request that was chosen without dragging, also when the hand is still on its way to another. */
+  const go = (to: Point) => {
+    clearTimeout(drag.current.timer);
+    cancelAnimationFrame(drag.current.frame);
+    startTransition(() => setHeld(undefined));
+    move(to);
+  };
 
   const troubles = data?.troubles ?? none;
   // The first one is after a request that passed; the one in hand may have become older.
@@ -51,7 +77,7 @@ export function TimelinePage({ project, session }: { project: string; session?: 
       const to = { ArrowRight: next, ArrowLeft: previous }[event.key];
       if (!to || event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement || (event.target as Element).closest?.("[popover]")) return;
       event.preventDefault();
-      move(to);
+      go(to);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -64,19 +90,73 @@ export function TimelinePage({ project, session }: { project: string; session?: 
   const pitch = (width - left) / data.columns;
   const x = (column: number) => left + (column + 0.5) * pitch;
   const bottom = head + rows.length * rowHeight;
+  const hand = held?.x ?? x(point.column);
+
+  const grab = (event: React.PointerEvent) => {
+    if (event.button !== 0) return;
+    const r = event.currentTarget.getBoundingClientRect();
+    const off = hand - (event.clientX - r.left);
+    cancelAnimationFrame(drag.current.frame);
+    // Taken by its time, the hand stays where it is under the mouse.
+    drag.current = { from: event.clientX, offset: Math.abs(off) < 40 && event.clientY - r.top < head ? off : 0, moved: false, x: hand, to: held && drag.current.to, timer: 0, frame: 0 };
+  };
+  const pull = (event: React.PointerEvent) => {
+    const d = drag.current;
+    if (d.from === undefined) return;
+    if (!(event.buttons & 1)) return letGo(); // it was released elsewhere
+    if (!d.moved) {
+      if (Math.abs(event.clientX - d.from) < 4) return; // still a click
+      d.moved = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    const r = event.currentTarget.getBoundingClientRect();
+    d.x = Math.min(width, Math.max(left, event.clientX - r.left + d.offset));
+    setHeld({ x: d.x });
+    const column = (d.x - left) / pitch - 0.5;
+    const over = (event.clientY - r.top - head) / rowHeight - 0.5;
+    let nearest: { cell: Cell; row: number } | undefined;
+    for (const [row, { cells }] of rows.entries())
+      for (const cell of cells) {
+        const closer = nearest && (Math.abs(nearest.cell.column - column) - Math.abs(cell.column - column) || weight[cell.outcome] - weight[nearest.cell.outcome] || Math.abs(nearest.row - over) - Math.abs(row - over));
+        if (closer === undefined || closer > 0) nearest = { cell, row };
+      }
+    if (!nearest) return;
+    d.to = { id: nearest.cell.id, column: nearest.cell.column, row: nearest.row };
+    d.timer ||= window.setTimeout(() => {
+      d.timer = 0;
+      move(d.to!);
+    }, pause);
+  };
+  const letGo = () => {
+    const d = drag.current;
+    if (d.from === undefined) return;
+    d.from = undefined;
+    if (!d.moved && !held) return;
+    clearTimeout(d.timer);
+    const to = d.to ?? point;
+    move(to);
+    const began = performance.now();
+    const glide = () => {
+      const part = calm.matches ? 1 : Math.min(1, (performance.now() - began) / settle);
+      setHeld({ x: d.x + (x(to.column) - d.x) * (1 - (1 - part) ** 3), until: part === 1 ? to.id : undefined });
+      if (part < 1) d.frame = requestAnimationFrame(glide);
+    };
+    glide();
+  };
   const choose = (event: React.MouseEvent) => {
+    if (drag.current.moved) return; // the end of a drag is no click
     const r = event.currentTarget.getBoundingClientRect();
     const row = Math.floor((event.clientY - r.top - head) / rowHeight);
     const column = (event.clientX - r.left - left) / pitch - 0.5;
     let nearest: Cell | undefined;
     for (const c of rows[row]?.cells ?? []) if (Math.abs(c.column - column) < Math.min(4, nearest ? Math.abs(nearest.column - column) : 4)) nearest = c;
-    if (nearest) move({ id: nearest.id, column: nearest.column, row });
+    if (nearest) go({ id: nearest.id, column: nearest.column, row });
   };
 
   return (
     <div className="timeline">
       {/* biome-ignore lint: the arrow keys do what a click does */}
-      <div className="clock" ref={box} style={{ height: bottom + foot }} onClick={choose}>
+      <div className="clock" ref={box} style={{ height: bottom + foot }} data-held={held && ""} onClick={choose} onPointerDown={grab} onPointerMove={pull} onPointerUp={letGo} onPointerCancel={letGo}>
         <ul style={{ top: head, width: left }}>
           {rows.map((r) => {
             const outcome: Outcome = r.failed ? "failed" : r.no_response ? "no_response" : r.blocked ? "blocked" : "passed";
@@ -90,8 +170,8 @@ export function TimelinePage({ project, session }: { project: string; session?: 
           })}
         </ul>
         {width > 0 && <Clock data={data} rows={rows.length} left={left} width={width} />}
-        {width > 0 && <Hours data={data} left={left} width={width} bottom={bottom} hand={x(point.column)} />}
-        <Hand x={x(point.column)} bottom={bottom} id={point.id} />
+        {width > 0 && <Hours data={data} left={left} width={width} bottom={bottom} hand={hand} />}
+        <Hand x={hand} bottom={bottom} id={point.id} at={held && timeAt(data, (held.x - left) / pitch)} />
       </div>
       {rows.length < data.rows.length && (
         <button type="button" className="unfold" onClick={() => setUnfolded(true)}>
@@ -114,10 +194,10 @@ export function TimelinePage({ project, session }: { project: string; session?: 
               <strong>{at < 0 ? plural(troubles.length, "failure") : `Failure ${count(at + 1)} of ${count(troubles.length)}`}</strong>
               <span>in {plural(new Set(troubles.map((t) => t.row)).size, "resource")}</span>
             </p>
-            <button type="button" className="round" aria-label="Previous failure" disabled={!previous} onClick={() => previous && move(previous)}>
+            <button type="button" className="round" aria-label="Previous failure" disabled={!previous} onClick={() => previous && go(previous)}>
               <Icon name="previous" size={18} />
             </button>
-            <button type="button" className="press" aria-label="Next failure" title="Or press →" disabled={!next} onClick={() => next && move(next)}>
+            <button type="button" className="press" aria-label="Next failure" title="Or press →" disabled={!next} onClick={() => next && go(next)}>
               <Icon name="next" size={32} />
             </button>
             {next ? (
@@ -228,8 +308,8 @@ function Clock({ data, rows, left, width }: { data: TimelineData; rows: number; 
   }, [data, rows, left, width]);
 }
 
-/** The hand of the clock. It goes down to the request it points at. */
-function Hand({ x, bottom, id }: { x: number; bottom: number; id: number }) {
+/** The hand of the clock. It goes down to the request it points at. While it is dragged it says the time it is at. */
+function Hand({ x, bottom, id, at }: { x: number; bottom: number; id: number; at?: number }) {
   const { data: e } = useApi<Detail>(`/api/exchanges/${id}`);
   const turn = bottom + 18;
   return (
@@ -238,7 +318,7 @@ function Hand({ x, bottom, id }: { x: number; bottom: number; id: number }) {
       <g transform={`translate(${Math.max(x, 0)} ${head - 20})`}>
         <rect x="-37" y="-13" width="74" height="26" rx="13" />
         <text y="4.5" textAnchor="middle">
-          {e && time(e.created_at)}
+          {at !== undefined ? time(at) : e && time(e.created_at)}
         </text>
       </g>
     </svg>

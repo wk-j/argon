@@ -174,7 +174,8 @@ right page to be open.
     never came back runs down to the button that copies it for the agent. Requests that passed in between are one item,
     so thousands fit on a page. It answers what a person asks first: is anything still broken?
   - **Timeline**: every resource on one clock, so what broke together stands in one column. Time in which nothing was
-    sent is left out. One button, or the arrow keys, goes from failure to failure.
+    sent is left out. One button, or the arrow keys, goes from failure to failure, and the hand of the clock can be
+    dragged through all of it.
   - **Endpoints**: a method and a path with `{id}` for numbers, UUIDs and keys, how each did over time, and its requests,
     newest first, starting with those that failed. The path is worked out when it is asked for (`store.Route`), not
     stored. Search results are shown here.

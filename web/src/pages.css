@@ -132,7 +132,8 @@ button.press:active:not(:disabled) { scale: 0.96; }
 
 /* Timeline */
 .timeline { display: flex; flex-direction: column; padding: 10px 24px 0; }
-.clock { position: relative; flex: none; cursor: pointer; }
+.clock { position: relative; flex: none; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.clock[data-held] { cursor: grabbing; }
 .clock > svg { position: absolute; top: 0; left: 0; }
 .clock > ul { position: absolute; left: 0; }
 .clock li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; height: 40px; padding: 0 24px 0 6px; font-size: 15px; }
