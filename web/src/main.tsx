@@ -6,7 +6,7 @@ import { ask, followLinks, type Place, Shown, useApi, useArrival, useLive, usePl
 import { LivePage } from "./live";
 import { LookMenu } from "./look";
 import { ComparePage, InstallPage, ProjectPage, Projects, RequestPage, SessionHead, SessionPage, Sessions } from "./pages";
-import { Link, Loading, Notice, SearchBox } from "./ui";
+import { Icon, Link, Loading, Notice, SearchBox } from "./ui";
 import "./themes.css";
 import "./styles.css";
 
@@ -110,7 +110,10 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   else
     content = (
       <Notice title={page === "project" ? `Nothing is recorded for project “${project}”` : "This session is no longer in the history"}>
-        <Link to="/">All projects</Link>
+        <Link to="/" className="go back">
+          <Icon name="chevron" />
+          All projects
+        </Link>
       </Notice>
     );
 

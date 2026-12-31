@@ -244,7 +244,12 @@ function Requests({ scope, endpoint, counts, among }: RequestsProps) {
       {endpoint && (
         // Beside the list, the chosen row says this.
         <header className="alone-head">
-          {among > 1 && <Link to={path}>All {among} endpoints</Link>}
+          {among > 1 && (
+            <Link to={path} className="go back">
+              <Icon name="chevron" />
+              All {among} endpoints
+            </Link>
+          )}
           <h2>
             <code>
               {endpoint.method} <Safe text={endpoint.route} />
@@ -438,14 +443,22 @@ export function StepBody({ id }: { id: number }) {
             <BodyText body={e.response_body} />
           </div>
         )}
-      </div>
-      <div className="step-links">
-        <Link to={`/request/${e.id}`}>Details</Link>
-        {other && <Link to={comparePath(e, other)}>Compare with #{other.id}</Link>}
-        <span>
-          #{e.id}
-          {e.state !== "blocked" && e.outcome !== "sending" && `, ${duration(e.duration_ms)}`}
-        </span>
+        <div className="step-links">
+          <span>
+            #{e.id}
+            {e.state !== "blocked" && e.outcome !== "sending" && `, ${duration(e.duration_ms)}`}
+          </span>
+          {other && (
+            <Link to={comparePath(e, other)} className="go">
+              Compare with #{other.id}
+              <Icon name="chevron" />
+            </Link>
+          )}
+          <Link to={`/request/${e.id}`} className="go">
+            Details
+            <Icon name="chevron" />
+          </Link>
+        </div>
       </div>
     </div>
   );
