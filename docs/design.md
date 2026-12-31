@@ -211,8 +211,8 @@ of it, pinning and deleting. How to install the CLI is on the page of the projec
 
 Each resource of a project has a creature, so it is found in any list without reading. Its face shows how the resource
 did: awake, upset when the answer was wrong, asleep when there was none, looking up while it is waited for, looking away
-when argon did not send the request. The status or the result always stands beside it in words. A project keeps its creatures as long as it keeps its
-requests; the ninth resource and later ones come in other colours.
+when argon did not send the request. The status or the result always stands beside it in words. A project keeps its
+creatures as long as it keeps its requests; the ninth resource and later ones come in other colours.
 
 Every line and shape says something: how long a coil is, how many requests passed; how many beads are on a line, how
 often it was tried; how tall a mark on the timeline is, how long the answer took. Each page has one large button, and the
