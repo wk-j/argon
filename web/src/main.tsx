@@ -2,10 +2,10 @@ import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { type Exchange, type Info, type Session, takeToken } from "./api";
 import { plural, projectPath } from "./format";
-import { navigate, useApi, useLive, usePath, Version } from "./hooks";
+import { useApi, useLive, usePath, Version } from "./hooks";
 import { LookMenu } from "./look";
 import { ComparePage, InstallPage, ProjectPage, Projects, RequestPage, SessionHead, SessionPage, Sessions } from "./pages";
-import { Icon, Link, Loading, Notice, SearchBox } from "./ui";
+import { Link, Loading, Notice, SearchBox } from "./ui";
 import "./themes.css";
 import "./styles.css";
 
@@ -71,7 +71,7 @@ function Shell(props: { route: Route; query: string; onQuery: (q: string) => voi
   const session = all?.find((s) => s.id === sessionId);
 
   // A page is about one project. Only the list to choose from, at /, names them all.
-  const projects = [...new Set(all?.map((s) => s.project))].sort((a, b) => a.localeCompare(b));
+  const projects = [...new Set(all?.map((s) => s.project))];
   const page = route.page === "home" && projects.length === 1 ? "project" : route.page;
   const project = route.page === "project" ? route.name : page === "project" ? projects[0] : session?.project;
   const own = all?.filter((s) => s.project === project) ?? [];
@@ -132,16 +132,7 @@ function Shell(props: { route: Route; query: string; onQuery: (q: string) => voi
       <main className="layout" data-page={page}>
         {all && all.length > 0 && inProject && (
           <nav className="sidebar" aria-label="Sessions">
-            {project && own.length > 0 && (
-              <div className="picker">
-                <select aria-label="Project" value={project} disabled={projects.length === 1} onChange={(event) => navigate(projectPath(event.target.value))}>
-                  {projects.map((name) => (
-                    <option key={name}>{name}</option>
-                  ))}
-                </select>
-                {projects.length > 1 && <Icon name="chevron" />}
-              </div>
-            )}
+            {project && own.length > 0 && <h2>{project}</h2>}
             {query && listed && <p className="matches">{plural(listed.length, "session")} with a match</p>}
             {project && listed && <Sessions project={project} all={own} listed={listed} current={single?.id ?? (page === "project" ? "all" : session?.id)} />}
           </nav>
