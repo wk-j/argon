@@ -181,6 +181,11 @@ endpoint and requests read as one shape. The top bar is the top of the sheet, no
 the open session. The style is H in [ui/](ui/) with the top bar of J, and with less text: the page says each thing once,
 and in lists only what is out of the ordinary. The rest is in the title of a row and on the page of a request.
 
+A page appears when everything it shows has been loaded. Until then the page before it stays, and dims if that takes
+long; then one fades into the other, and what is the same in both stands still. Answers are kept, so going back is
+immediate, and each is asked for again when the history changes. New requests appear in place, without a fade. The
+address and the scroll position change together with the page.
+
 There are five themes, each for light and dark: Paper, Slate, Moss, Plum and Contrast. The button beside the search
 chooses one, and light, dark or what the system says. The choice stays in the browser. A theme is a block of colours in
 `web/src/themes.css` and its name in `web/src/look.tsx`; it changes no layout. What passed, failed or got no response

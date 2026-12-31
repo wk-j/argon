@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { Endpoint, Outcome, Tally } from "./api";
 import { count, dateTime, plural, resource, tally } from "./format";
+import { Shown } from "./hooks";
 import { Icon, Link, Safe } from "./ui";
 
 export interface Counts extends Tally {
@@ -94,6 +95,7 @@ const few = 20;
 
 /** Everything a session or project sent requests to, a resource at a time. */
 export function Endpoints({ list, picked, searching }: { list: Endpoint[]; picked?: Endpoint; searching: boolean }) {
+  const { path } = useContext(Shown);
   const [text, setText] = useState("");
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   const wanted = text.trim().toLowerCase();
@@ -147,7 +149,7 @@ export function Endpoints({ list, picked, searching }: { list: Endpoint[]; picke
       <ul className="rows">
         {list.length > 1 && (
           <li>
-            <Link to={location.pathname} className="endpoint" aria-current={picked ? undefined : "true"} {...about(inWords("All endpoints", all))}>
+            <Link to={path} className="endpoint" aria-current={picked ? undefined : "true"} {...about(inWords("All endpoints", all))}>
               <strong>All endpoints</strong>
               <Cells counts={all} />
             </Link>

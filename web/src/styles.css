@@ -11,6 +11,11 @@
 
 * { box-sizing: border-box; }
 
+html {
+  scrollbar-gutter: stable; /* a short page is as wide as a long one */
+  view-transition-name: none; /* .app is all there is */
+}
+
 body {
   margin: 0;
   background: var(--desk);
@@ -47,7 +52,21 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
 .icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .spin { animation: spin 1.2s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+/*
+ * One page fades into the next. Both are pictures of .app, laid where the new page is, so the old one is moved back to
+ * where it was scrolled to. What is the same in both does not change while they fade.
+ */
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation: none; }
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.14s; }
+::view-transition-old(*) { translate: 0 var(--left-at); }
+/* Only when the next page takes long */
+.app[aria-busy="true"] .content { opacity: 0.6; transition: opacity 0.2s 0.3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spin, ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
+}
 
 .pass { color: var(--color-status-pass-text); --bg: var(--color-status-pass-bg); --line: var(--color-status-pass-line); }
 .fail { color: var(--color-status-fail-text); --bg: var(--color-status-fail-bg); --line: var(--color-status-fail-line); }

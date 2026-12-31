@@ -1,8 +1,8 @@
-import { StrictMode, useState } from "react";
+import { StrictMode, Suspense, useState, ViewTransition } from "react";
 import { createRoot } from "react-dom/client";
 import { type Exchange, type Info, type Session, takeToken } from "./api";
 import { plural, projectPath } from "./format";
-import { useApi, useLive, usePath, Version } from "./hooks";
+import { ask, followLinks, type Place, Shown, useApi, useArrival, useLive, usePlace } from "./hooks";
 import { LookMenu } from "./look";
 import { ComparePage, InstallPage, ProjectPage, Projects, RequestPage, SessionHead, SessionPage, Sessions } from "./pages";
 import { Link, Loading, Notice, SearchBox } from "./ui";
@@ -35,9 +35,9 @@ function parse(path: string): Route {
 const connectionText = { connecting: "Connecting", live: "Live", offline: "Not connected" };
 
 function App() {
-  const { version, connection, denied } = useLive();
+  const { connection, denied } = useLive();
   const [query, setQuery] = useState("");
-  const route = parse(usePath());
+  const { place, pending, arriving } = usePlace();
   if (denied)
     return (
       <main className="alone">
@@ -53,19 +53,31 @@ function App() {
       </main>
     );
   return (
-    <Version value={version}>
-      <Shell route={route} query={query} onQuery={setQuery} connection={connection} />
-    </Version>
+    <Shown value={place}>
+      {/* A page fades in over the one before it. New requests appear on it without that. */}
+      <ViewTransition default={arriving ? "auto" : "none"}>
+        <div className="app" aria-busy={pending}>
+          <Suspense fallback={<Loading />}>
+            <Shell place={place} query={query} onQuery={setQuery} connection={connection} />
+          </Suspense>
+        </div>
+      </ViewTransition>
+    </Shown>
   );
 }
 
-function Shell(props: { route: Route; query: string; onQuery: (q: string) => void; connection: keyof typeof connectionText }) {
-  const { route, query, onQuery, connection } = props;
+function Shell(props: { place: Place; query: string; onQuery: (q: string) => void; connection: keyof typeof connectionText }) {
+  const { place, query, onQuery, connection } = props;
+  const route = parse(place.path);
+  const about = route.page === "request" ? route.id : route.page === "compare" ? route.b : undefined;
+  const aboutPath = about ? `/api/exchanges/${about}` : null;
+  // All at once: each useApi waits for its answer before the next one asks.
+  for (const path of ["/api/sessions", "/api/info", aboutPath]) if (path) ask(path);
   const { data: all, error } = useApi<Session[]>("/api/sessions");
   const { data: info } = useApi<Info>("/api/info");
   const { data: matches } = useApi<Session[]>(query ? `/api/sessions?q=${encodeURIComponent(query)}` : null);
-  const about = route.page === "request" ? route.id : route.page === "compare" ? route.b : undefined;
-  const { data: exchange } = useApi<Exchange>(about ? `/api/exchanges/${about}` : null);
+  const { data: exchange } = useApi<Exchange>(aboutPath);
+  useArrival(place);
 
   const sessionId = route.page === "session" ? route.id : exchange?.session_id;
   const session = all?.find((s) => s.id === sessionId);
@@ -83,11 +95,11 @@ function Shell(props: { route: Route; query: string; onQuery: (q: string) => voi
   let content;
   if (route.page === "unknown") content = <Notice title="There is no such page" />;
   else if (route.page === "install") content = <InstallPage info={info} />;
-  else if (route.page === "request") content = <RequestPage key={route.id} id={route.id} />;
+  else if (route.page === "request") content = <RequestPage id={route.id} />;
   else if (route.page === "compare") content = <ComparePage a={route.a} b={route.b} />;
-  else if (!all) content = error ? <Notice title={error.message} /> : <Loading />;
+  else if (!all) content = <Notice title={error.message} />;
   else if (all.length === 0) content = <InstallPage info={info} first />;
-  else if (page === "home") content = <Projects sessions={query ? matches : all} query={query} />;
+  else if (page === "home") content = <Projects sessions={(query && matches) || all} query={query} />;
   else if (single) content = <SessionPage key={`${single.id} ${query}`} session={single} query={query} />;
   else if (project && own.length > 0 && page === "project") content = <ProjectPage key={`${project} ${query}`} project={project} sessions={own} query={query} />;
   else if (session) content = <SessionPage key={`${session.id} ${query}`} session={session} query={query} />;
@@ -144,6 +156,7 @@ function Shell(props: { route: Route; query: string; onQuery: (q: string) => voi
 }
 
 takeToken();
+followLinks();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

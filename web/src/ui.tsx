@@ -1,7 +1,6 @@
-import { type AnchorHTMLAttributes, type ReactNode, useEffect, useRef, useState } from "react";
+import { type AnchorHTMLAttributes, type ReactNode, startTransition, useEffect, useRef, useState } from "react";
 import { type Body, type Check, type Exchange, type Headers, type Outcome, request } from "./api";
 import { bytes, result, type Tone, tones } from "./format";
-import { navigate } from "./hooks";
 
 const icons: Record<string, string> = {
   pass: "M4 8.5l3 3 5.5-7",
@@ -54,19 +53,9 @@ export const ResultPill = ({ exchange }: { exchange: Exchange }) => (
   <Pill tone={tones[exchange.outcome]}>{result(exchange, true)}</Pill>
 );
 
-/** A link inside the app. Modified clicks keep their usual meaning. */
+/** A link inside the app. followLinks() acts on it. */
 export function Link({ to, ...rest }: { to: string } & AnchorHTMLAttributes<HTMLAnchorElement>) {
-  return (
-    <a
-      {...rest}
-      href={to}
-      onClick={(event) => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-        event.preventDefault();
-        navigate(to);
-      }}
-    />
-  );
+  return <a {...rest} href={to} />;
 }
 
 /** Copies text. A title is for a button that shows only an icon. */
@@ -220,7 +209,7 @@ export function SearchBox({ value, onChange }: { value: string; onChange: (value
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(value);
   useEffect(() => {
-    const timer = setTimeout(() => onChange(text.trim()), 200);
+    const timer = setTimeout(() => startTransition(() => onChange(text.trim())), 200);
     return () => clearTimeout(timer);
   }, [text, onChange]);
   useEffect(() => {

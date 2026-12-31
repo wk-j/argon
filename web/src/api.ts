@@ -120,7 +120,7 @@ export function takeToken() {
   const found = /^#token=(.+)$/.exec(location.hash);
   if (found?.[1]) {
     sessionStorage.setItem(tokenKey, found[1]);
-    history.replaceState(null, "", location.pathname + location.search);
+    history.replaceState(history.state, "", location.pathname + location.search);
   }
 }
 
@@ -149,8 +149,8 @@ export async function request(path: string, init: RequestInit = {}): Promise<Res
   return response;
 }
 
-export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
-  return (await request(path, { signal })).json() as Promise<T>;
+export async function get<T>(path: string): Promise<T> {
+  return (await request(path)).json() as Promise<T>;
 }
 
 /** Calls changed() after each write to the history, until signal aborts. */

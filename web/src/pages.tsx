@@ -1,9 +1,9 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Check, type Comparison, type Detail, type Endpoint, type Exchange, type Info, type Line, request, type Session, type Tally, type Try } from "./api";
 import { Endpoints, inWords, nameOf, problems } from "./endpoints";
 import { ago, bytes, count, dateTime, duration, forAgent, listForAgent, notable, plural, projectPath, result, tally, target, tones } from "./format";
-import { navigate, useApi, useNow, useSearch } from "./hooks";
-import { BodyText, Checks, CopyButton, HeaderList, Icon, Link, Loading, Mark, Notice, Pill, ResultPill, Safe } from "./ui";
+import { navigate, Shown, useApi, useNow, useSearch } from "./hooks";
+import { BodyText, Checks, CopyButton, HeaderList, Icon, Link, Mark, Notice, Pill, ResultPill, Safe } from "./ui";
 
 interface SessionsProps {
   project: string;
@@ -19,7 +19,7 @@ export function Sessions({ project, all, listed, current }: SessionsProps) {
   const now = useNow(30_000);
   const list = useRef<HTMLUListElement>(null);
   // The chosen row is the title of the page, so it must be in view when the page opens.
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Nothing may be returned: scrollIntoView gives a promise in Chrome, which React would call as the effect's cleanup.
     list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
   }, [current]);
@@ -46,9 +46,8 @@ export function Sessions({ project, all, listed, current }: SessionsProps) {
 }
 
 /** The projects to choose from. Nothing of what is in them is shown here. */
-export function Projects({ sessions, query }: { sessions?: Session[]; query: string }) {
+export function Projects({ sessions, query }: { sessions: Session[]; query: string }) {
   const now = useNow(30_000);
-  if (!sessions) return <Loading />;
   const projects = new Map<string, Session[]>(); // latest used first, as the sessions are
   for (const s of sessions) {
     const list = projects.get(s.project);
@@ -211,7 +210,7 @@ function Breakdown(scope: Scope) {
   const { data: endpoints, error } = useApi<Endpoint[]>(`/api/endpoints?${new URLSearchParams(scopeQuery(scope))}`);
   const name = useSearch().get("endpoint");
   const picked = endpoints?.length === 1 ? endpoints[0] : endpoints?.find((e) => nameOf(e) === name);
-  if (!endpoints) return error ? <Failure error={error} /> : <Loading />;
+  if (!endpoints) return <Failure error={error} />;
   if (endpoints.length === 0) return <Notice title={scope.query ? `Nothing here matches “${scope.query}”` : "No requests here"} />;
   return (
     <div className="by-endpoint" data-picked={picked ? "" : undefined}>
@@ -232,34 +231,20 @@ interface RequestsProps {
 
 /** The requests to one endpoint, or to all, newest first. */
 function Requests({ scope, endpoint, counts, among }: RequestsProps) {
-  const [pages, setPages] = useState(1);
+  const { path } = useContext(Shown);
   const wanted = useSearch().get("result");
   // Start with what went wrong, unless one page shows everything anyway.
   // Decided once, so the list does not change under the reader.
   const [start] = useState(() => (endpoint || counts.total > pageSize ? problems.find(([key]) => counts[key])?.[0] : undefined) ?? "all");
   const results = [...problems, ["passed", "Passed"] as const].filter(([key]) => counts[key]);
   const chosen = wanted === "all" ? wanted : (results.find(([key]) => key === wanted)?.[0] ?? start);
-
-  const filter = new URLSearchParams({ ...scopeQuery(scope), limit: String(pages * pageSize) });
-  if (endpoint) {
-    filter.set("method", endpoint.method);
-    filter.set("route", endpoint.route);
-  }
-  if (chosen !== "all") filter.set("outcome", chosen);
-  const { data, error } = useApi<{ exchanges: Exchange[]; more: boolean }>(`/api/exchanges?${filter}`);
-  const [shown, setShown] = useState<{ chosen: string; first?: number; exchanges: Exchange[]; more: boolean }>();
-  // Keep the list up while more of it loads, and the same request open while new ones arrive.
-  if (data && data.exchanges !== shown?.exchanges)
-    setShown({ ...data, chosen, first: shown?.chosen === chosen ? shown.first : data.exchanges[0]?.id });
-  const list = shown?.chosen === chosen ? shown : undefined;
-
   const to = (key: string) => `?${new URLSearchParams({ ...(endpoint && { endpoint: nameOf(endpoint) }), result: key })}`;
   return (
     <section className="opened">
       {endpoint && (
         // Beside the list, the chosen row says this.
         <header className="alone-head">
-          {among > 1 && <Link to={location.pathname}>All {among} endpoints</Link>}
+          {among > 1 && <Link to={path}>All {among} endpoints</Link>}
           <h2>
             <code>
               {endpoint.method} <Safe text={endpoint.route} />
@@ -272,13 +257,7 @@ function Requests({ scope, endpoint, counts, among }: RequestsProps) {
           {results.length > 1 && (
             <div className="segments">
               {[...results, ["all", "All"] as const].map(([key, label]) => (
-                <Link
-                  key={key}
-                  to={to(key)}
-                  className="button"
-                  aria-current={key === chosen ? "true" : undefined}
-                  onClickCapture={() => setPages(1)}
-                >
+                <Link key={key} to={to(key)} className="button" aria-current={key === chosen ? "true" : undefined}>
                   {label} {count(key === "all" ? counts.total : counts[key])}
                 </Link>
               ))}
@@ -295,35 +274,49 @@ function Requests({ scope, endpoint, counts, among }: RequestsProps) {
           </CopyButton>
         </div>
       )}
-      {error && !list ? (
-        <Failure error={error} />
-      ) : !list ? (
-        <Loading />
-      ) : (
-        <>
-          <ol className="story">
-            {list.exchanges.map((e, i) => (
-              <Step
-                key={e.id}
-                exchange={e}
-                openAtFirst={e.id === list.first}
-                showEnv={scope.envs.length > 1}
-                showSession={!scope.session && e.session_id !== list.exchanges[i - 1]?.session_id}
-                route={endpoint?.route}
-              />
-            ))}
-          </ol>
-          {list.more &&
-            (list.exchanges.length < maxShown ? (
-              <More key={list.exchanges.length} onSeen={() => setPages(Math.ceil(list.exchanges.length / pageSize) + 1)}>
-                Loading more…
-              </More>
-            ) : (
-              <p className="more">The newest {count(maxShown)} are shown. Choose an endpoint or search to find older ones.</p>
-            ))}
-        </>
-      )}
+      <Story key={chosen} scope={scope} endpoint={endpoint} outcome={chosen} />
     </section>
+  );
+}
+
+/** The requests with one outcome, or "all". More of them load as the end comes near. */
+function Story({ scope, endpoint, outcome }: { scope: Scope; endpoint?: Endpoint; outcome: string }) {
+  const [pages, setPages] = useState(1);
+  const filter = new URLSearchParams({ ...scopeQuery(scope), limit: String(pages * pageSize) });
+  if (endpoint) {
+    filter.set("method", endpoint.method);
+    filter.set("route", endpoint.route);
+  }
+  if (outcome !== "all") filter.set("outcome", outcome);
+  const { data: list, error } = useApi<{ exchanges: Exchange[]; more: boolean }>(`/api/exchanges?${filter}`);
+  const [first] = useState(list?.exchanges[0]?.id); // stays open while new ones arrive above it
+  if (!list) return <Failure error={error} />;
+  return (
+    <>
+      <ol className="story">
+        {list.exchanges.map((e, i) => (
+          <Step
+            key={e.id}
+            exchange={e}
+            openAtFirst={e.id === first}
+            showEnv={scope.envs.length > 1}
+            showSession={!scope.session && e.session_id !== list.exchanges[i - 1]?.session_id}
+            route={endpoint?.route}
+          />
+        ))}
+      </ol>
+      {list.more &&
+        (list.exchanges.length < maxShown ? (
+          <More
+            key={list.exchanges.length}
+            onSeen={() => startTransition(() => setPages(Math.ceil(list.exchanges.length / pageSize) + 1))}
+          >
+            Loading more…
+          </More>
+        ) : (
+          <p className="more">The newest {count(maxShown)} are shown. Choose an endpoint or search to find older ones.</p>
+        ))}
+    </>
   );
 }
 
@@ -371,7 +364,7 @@ function Step({ exchange: e, openAtFirst, showEnv, showSession, route }: StepPro
   const open = choice ?? openAtFirst;
   return (
     <li className="step">
-      <button type="button" className="step-head" aria-expanded={open} onClick={() => setChoice(!open)}>
+      <button type="button" className="step-head" aria-expanded={open} onClick={() => startTransition(() => setChoice(!open))}>
         <Mark outcome={e.outcome} />
         <span className="step-main">
           <strong>{e.why}</strong>
@@ -426,7 +419,7 @@ function CheckSummary({ checks }: { checks: Check[] }) {
 
 function StepBody({ id }: { id: number }) {
   const { data: e, error } = useApi<Detail>(`/api/exchanges/${id}`);
-  if (!e) return <div className="step-body">{error ? <Failure error={error} /> : <Loading />}</div>;
+  if (!e) return <Failure error={error} />;
   const other = neighbour(e);
   return (
     <div className="step-body">
@@ -470,7 +463,7 @@ const comparePath = (a: { id: number }, b: { id: number }) => `/compare/${Math.m
 export function RequestPage({ id }: { id: number }) {
   const { data: e, error } = useApi<Detail>(`/api/exchanges/${id}`);
   const { data: siblings } = useApi<{ exchanges: Exchange[] }>(e ? `/api/exchanges?session=${e.session_id}&limit=${pageSize}` : null);
-  if (!e) return error ? <Failure error={error} /> : <Loading />;
+  if (!e) return <Failure error={error} />;
   const other = neighbour(e);
   const failed = e.checks.filter((c) => !c.passed).length;
   return (
@@ -491,7 +484,7 @@ export function RequestPage({ id }: { id: number }) {
           ))}
         </ul>
       </nav>
-      <article className="opened">
+      <article className="opened" key={id}>
         <header className="page-head">
           <div>
             <h1>{e.why}</h1>
@@ -618,7 +611,7 @@ function Diff({ lines, title }: { lines: Line[]; title: string }) {
 export function ComparePage({ a, b }: { a: number; b: number }) {
   const { data, error } = useApi<Comparison>(`/api/compare/${a}/${b}`);
   const { data: detail } = useApi<Detail>(`/api/exchanges/${b}`);
-  if (!data) return error ? <Failure error={error} /> : <Loading />;
+  if (!data) return <Failure error={error} />;
   const fixed = data.a.outcome === "failed" && data.b.outcome === "passed";
   const broke = data.a.outcome === "passed" && data.b.outcome === "failed";
   return (
