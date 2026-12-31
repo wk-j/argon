@@ -1,10 +1,10 @@
-import { type CSSProperties, type ReactNode, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Broke, Detail, Exchange, Fixed, Item, Run, Session, StoryData, Used } from "./api";
 import { Face, Faces } from "./creatures";
 import { count, date, duration, minute, plural, resourceName, sameDay, span, target, tones } from "./format";
 import { ask, useApi, useMeasure, useNow } from "./hooks";
 import { StepBody } from "./pages";
-import { BodyText, Change, HandOver, Icon, Link, Notice, Pill, Safe, Verdict, verdict, verdictText } from "./ui";
+import { AllWell, BodyText, Change, HandOver, Icon, Link, Notice, Pill, Safe, Verdict, verdict, verdictText } from "./ui";
 
 /** Up to this many requests, each is shown. */
 const few = 24;
@@ -391,6 +391,10 @@ function Sending({ exchange: e }: { exchange: Exchange }) {
   );
 }
 
+/** One of those that the agent is asked to look at. */
+export const openForAgent = (e: Exchange) => `- #${e.id} ${e.method} ${target(e.url)}: "${e.why}", ${verdictText(e)}`;
+export const whatToDo = `"argon show ID" prints what was sent and what came back. Find the cause, fix it, and send each again with "argon replay ID".`;
+
 interface DockProps {
   project: string;
   session?: Session;
@@ -432,8 +436,8 @@ function Dock({ project, session, used, total, open, fixed, x, laneX }: DockProp
   };
 
   const text = `These requests of argon project "${project}"${session ? `, session "${session.title}",` : ""} are not answered as expected yet:
-${open.map(({ item: { latest, exchange } }) => latest ?? exchange).map((e) => `- #${e.id} ${e.method} ${target(e.url)}: "${e.why}", ${verdictText(e)}`).join("\n")}
-"argon show ID" prints what was sent and what came back. Find the cause, fix it, and send each again with "argon replay ID".`;
+${open.map(({ item: { latest, exchange } }) => openForAgent(latest ?? exchange)).join("\n")}
+${whatToDo}`;
 
   return (
     <footer className="dock" ref={box}>
@@ -493,15 +497,7 @@ ${open.map(({ item: { latest, exchange } }) => latest ?? exchange).map((e) => `-
               ))}
             </li>
           </ul>
-          <div className="hand-over">
-            <span className="press calm">
-              <Icon name="pass" size={36} />
-            </span>
-            <p>
-              <strong>Nothing is open</strong>
-              <span>{[plural(total, "request"), fixed > 0 && `${count(fixed)} fixed on the way`].filter(Boolean).join(", ") as ReactNode}</span>
-            </p>
-          </div>
+          <AllWell note={[plural(total, "request"), fixed > 0 && `${count(fixed)} fixed on the way`].filter(Boolean).join(", ")} />
         </>
       )}
     </footer>

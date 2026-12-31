@@ -2,7 +2,6 @@ package store
 
 import (
 	"errors"
-	"slices"
 	"testing"
 	"time"
 )
@@ -49,43 +48,6 @@ func TestPruneKeepsPinnedAndNewer(t *testing.T) {
 	s.db.QueryRow("SELECT (SELECT COUNT(*) FROM bodies), (SELECT COUNT(*) FROM sessions)").Scan(&bodies, &sessions)
 	if bodies != 2 || sessions != 2 {
 		t.Errorf("%d bodies and %d sessions left, want 2 and 2", bodies, sessions)
-	}
-}
-
-func TestWithinGoesByWhenARequestFinished(t *testing.T) {
-	s, err := Open(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	add := func(why string, startedAgo, took time.Duration, finish bool) {
-		id, err := s.Begin(&Request{Session: SessionRef{Project: "p", Title: "t"}, Why: why, Method: "GET", URL: "http://x/", Timeout: MaxSend})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if finish {
-			if _, err := s.Finish(id, &Outcome{State: "done", Status: 200, Duration: took}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if _, err := s.db.Exec("UPDATE exchanges SET created_at = ? WHERE id = ?", time.Now().Add(-startedAgo).UnixMilli(), id); err != nil {
-			t.Fatal(err)
-		}
-	}
-	add("long ago", 5*time.Minute, time.Second, true)
-	add("slow, just finished", 5*time.Minute, 290*time.Second, true)
-	add("still sending", 5*time.Minute, 0, false)
-	add("quick, just now", time.Second, time.Millisecond, true)
-	list, err := s.Exchanges(Filter{Within: time.Minute, Limit: 10})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []string
-	for _, e := range list {
-		got = append(got, e.Why)
-	}
-	if want := []string{"quick, just now", "still sending", "slow, just finished"}; !slices.Equal(got, want) {
-		t.Errorf("got %q, want %q", got, want)
 	}
 }
 

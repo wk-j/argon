@@ -12,6 +12,8 @@ type sent struct {
 	session, env, why, method, url, checks string
 	status                                 int // 0 for no response, -1 while it is being sent
 	failed                                 bool
+	project                                string
+	took                                   time.Duration
 	after                                  time.Duration // since the one before
 	replayOf                               int64
 }
@@ -30,17 +32,20 @@ func history(t *testing.T, list []sent) *Store {
 		if r.session == "" {
 			r.session = "s"
 		}
+		if r.project == "" {
+			r.project = "p"
+		}
 		if r.after == 0 {
 			r.after = time.Second
 		}
 		at = at.Add(r.after)
 		hurl := fmt.Sprintf("# %s\n%s %s\nHTTP *\n[Asserts]\n%s\n", r.why, r.method, r.url, r.checks)
-		id, err := s.Begin(&Request{Session: SessionRef{Project: "p", Title: r.session}, Env: r.env, Why: r.why, Method: r.method, URL: r.url, Hurl: hurl, ReplayOf: r.replayOf})
+		id, err := s.Begin(&Request{Session: SessionRef{Project: r.project, Title: r.session}, Env: r.env, Why: r.why, Method: r.method, URL: r.url, Hurl: hurl, ReplayOf: r.replayOf, Timeout: 30 * time.Second})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if r.status >= 0 {
-			o := &Outcome{State: "done", Status: r.status, Checks: []Check{{Kind: "assert", Expression: r.checks, Passed: !r.failed}}}
+			o := &Outcome{State: "done", Status: r.status, Duration: r.took, Checks: []Check{{Kind: "assert", Expression: r.checks, Passed: !r.failed}}}
 			if r.status == 0 {
 				o.State, o.Checks = "failed", nil
 			}
@@ -48,7 +53,7 @@ func history(t *testing.T, list []sent) *Store {
 				t.Fatal(err)
 			}
 		}
-		if _, err := s.db.Exec("UPDATE exchanges SET created_at = ? WHERE id = ?", at.UnixMilli(), id); err != nil {
+		if _, err := s.db.Exec("UPDATE exchanges SET expires_at = expires_at - created_at + ?, created_at = ? WHERE id = ?", at.UnixMilli(), at.UnixMilli(), id); err != nil {
 			t.Fatal(err)
 		}
 	}

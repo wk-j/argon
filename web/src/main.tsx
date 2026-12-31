@@ -4,7 +4,7 @@ import { type Exchange, type Info, type Session, takeToken } from "./api";
 import { CastContext, castOf, Creatures } from "./creatures";
 import { plural, projectPath } from "./format";
 import { ask, type Connection, followLinks, type Place, Shown, useApi, useArrival, useLive, usePlace } from "./hooks";
-import { LivePage } from "./live";
+import { LiveHead, LivePage } from "./live";
 import { LookMenu } from "./look";
 import { ComparePage, EndpointsPage, InstallPage, Projects, RequestPage, SessionMenu, Sessions, usedBy } from "./pages";
 import { StoryPage } from "./story";
@@ -101,6 +101,7 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   const { data: exchange } = useApi<Exchange>(aboutPath);
   useArrival(place);
   const cast = useMemo(() => castOf(all ?? []), [all]);
+  const [pausedAt, setPausedAt] = useState<number>(); // of the Live page
 
   const sessionId = route.page === "session" ? route.id : exchange?.session_id;
   const session = all?.find((s) => s.id === sessionId);
@@ -117,6 +118,7 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   // What was searched for is a list of requests, so it is shown as one.
   const view = query ? "endpoints" : viewOf(place.search);
   const viewed = project !== undefined && own.length > 0 && (open !== undefined || page === "project");
+  const live = route.page === "live" && all !== undefined && all.length > 0;
   const install = info?.install && route.page === "home" && (
     <Link to="/install" className="go">
       Install the CLI
@@ -132,7 +134,7 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   else if (route.page === "compare") content = <ComparePage a={route.a} b={route.b} />;
   else if (!all) content = <Notice title={error.message} />;
   else if (all.length === 0) content = <InstallPage info={info} first />;
-  else if (route.page === "live") content = <LivePage key={query} query={query} connection={connection} lastAt={all[0]!.last_at} />;
+  else if (live) content = <LivePage key={query} query={query} sessions={all} connection={connection} pausedAt={pausedAt} onPause={setPausedAt} />;
   else if (page === "home") content = <Projects sessions={(query && matches) || all} query={query} install={install} />;
   else if (viewed) {
     const about = open ? [open] : own;
@@ -169,6 +171,8 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
               <h1 title={open?.title}>{open?.title ?? "All sessions"}</h1>
               {open && <SessionMenu key={open.id} session={open} />}
             </div>
+          ) : live ? (
+            <LiveHead sessions={all} pausedAt={pausedAt} onPause={setPausedAt} />
           ) : (
             session && (
               <Link to={`/session/${session.id}`} className="go back">
@@ -209,6 +213,7 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
             {project && listed && <Sessions project={project} all={own} listed={listed} current={single?.id ?? (page === "project" ? "all" : session?.id)} />}
           </nav>
         )}
+        {live && <div className="margin" />}
         <div className="content">{content}</div>
       </main>
     </CastContext>

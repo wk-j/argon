@@ -16,6 +16,8 @@ const icons: Record<string, string> = {
   more: "M3.5 8h.01M8 8h.01M12.5 8h.01",
   next: "M4 3l7 5-7 5zM13 3v10",
   previous: "M12 3L5 8l7 5zM3 3v10",
+  pause: "M5.5 3.5v9M10.5 3.5v9",
+  resume: "M5 3l7.5 5L5 13z",
 };
 
 export function Icon({ name, size = 14 }: { name: string; size?: number }) {
@@ -80,6 +82,21 @@ export function HandOver({ text, note }: { text: string; note: string }) {
       </button>
       <p aria-live="polite">
         <strong>{state === "Copied" ? "Copied for the agent" : state || "Hand to the agent"}</strong>
+        <span>{note}</span>
+      </p>
+    </div>
+  );
+}
+
+/** Where the button for the agent would be, when there is nothing for it to do. */
+export function AllWell({ note }: { note: string }) {
+  return (
+    <div className="hand-over">
+      <span className="press calm">
+        <Icon name="pass" size={36} />
+      </span>
+      <p>
+        <strong>Nothing is open</strong>
         <span>{note}</span>
       </p>
     </div>

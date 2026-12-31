@@ -4,13 +4,13 @@ import { resourceName, tones } from "./format";
 
 /*
  * Each resource of a project has a creature, so it is known at a glance in every list. Its face says how the resource
- * did: awake when it answered as expected, upset when it did not, asleep when it gave no answer, and looking away when
- * argon did not send the request.
+ * did: awake when it answered as expected, upset when it did not, asleep when it gave no answer, looking up while it is
+ * waited for, and looking away when argon did not send the request.
  */
 
-type Mood = "well" | "upset" | "asleep" | "away";
+type Mood = "well" | "upset" | "asleep" | "waiting" | "away";
 
-const moods: Record<Outcome, Mood> = { passed: "well", sending: "well", failed: "upset", no_response: "asleep", blocked: "away" };
+const moods: Record<Outcome, Mood> = { passed: "well", sending: "waiting", failed: "upset", no_response: "asleep", blocked: "away" };
 
 const ink = "#140f22";
 const [hi, lo, ground] = ["var(--hi)", "var(--lo)", "var(--ground)"];
@@ -18,12 +18,13 @@ const [hi, lo, ground] = ["var(--hi)", "var(--lo)", "var(--ground)"];
 function Eyes({ left, right, y, size, mood }: { left: number; right: number; y: number; size: number; mood: Mood }) {
   if (mood === "asleep") return <path d={`M${left - 3.4} ${y}q3.4 3.6 6.8 0M${right - 3.4} ${y}q3.4 3.6 6.8 0`} fill="none" stroke={ink} strokeWidth="1.9" strokeLinecap="round" />;
   const aside = mood === "away" ? -1.6 : 0;
+  const up = mood === "waiting" ? 1.5 : 0;
   return (
     <>
       {[left, right].map((x) => (
         <g key={x}>
-          <circle cx={x + aside} cy={y} r={size} fill={ink} />
-          <circle cx={x + aside * 1.6 + 1} cy={y - 1} r={size * 0.34} fill="#fff" />
+          <circle cx={x + aside} cy={y - up} r={size} fill={ink} />
+          <circle cx={x + aside * 1.6 + 1} cy={y - up * 1.6 - 1} r={size * 0.34} fill="#fff" />
         </g>
       ))}
       {mood === "upset" && (
@@ -35,7 +36,8 @@ function Eyes({ left, right, y, size, mood }: { left: number; right: number; y: 
 
 function Mouth({ x = 20, y, mood }: { x?: number; y: number; mood: Mood }) {
   if (mood === "asleep") return <circle cx={x} cy={y + 1.4} r="1.7" fill={ink} />;
-  const shape = { well: `M${x - 3.4} ${y}q3.4 3.8 6.8 0`, upset: `M${x - 3.4} ${y + 2.6}q3.4-4 6.8 0`, away: `M${x - 2.8} ${y + 1.4}h5.6` }[mood];
+  const flat = `M${x - 2.8} ${y + 1.4}h5.6`;
+  const shape = { well: `M${x - 3.4} ${y}q3.4 3.8 6.8 0`, upset: `M${x - 3.4} ${y + 2.6}q3.4-4 6.8 0`, waiting: flat, away: flat }[mood];
   return <path d={shape} fill="none" stroke={ink} strokeWidth="1.8" strokeLinecap="round" />;
 }
 
@@ -135,7 +137,7 @@ export function Creatures() {
           <circle cx="20" cy="20" r="20" />
         </clipPath>
         {names.flatMap((name) =>
-          (["well", "upset", "asleep", "away"] as const).map((mood) => (
+          (["well", "upset", "asleep", "waiting", "away"] as const).map((mood) => (
             <g id={`${name}-${mood}`} key={`${name}-${mood}`}>
               <circle cx="20" cy="20" r="20" fill={ground} />
               <g clipPath="url(#face)">{kinds[name]!(mood)}</g>
@@ -200,6 +202,7 @@ export function Face({ project, resource, outcome = "passed", size, ringed }: Fa
   return (
     <svg className={`face coat-${creature.colour}${ringed ? ` ringed ${tones[outcome]}` : ""}`} width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
       <title>{resourceName(resource)}</title>
+      {ringed && <circle className="ring" cx="20" cy="20" r={20 + 170 / size} />}
       <use href={`#${names[creature.kind]}-${moods[outcome]}`} />
     </svg>
   );

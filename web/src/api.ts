@@ -160,6 +160,63 @@ export interface StoryData {
   sending: Exchange[];
 }
 
+/** A request that is over, on the Live page. */
+export interface Mark {
+  id: number;
+  /** When it was over. */
+  at: number;
+  took_ms: number;
+  outcome: Outcome;
+  status?: number;
+  /** GET /v1/orders/{id} */
+  request: string;
+  why: string;
+}
+
+export interface LiveWait {
+  exchange: Exchange;
+  /** How long the endpoint takes when all is well. */
+  usual_ms?: number;
+  /** When argon gives up. */
+  limit_ms?: number;
+}
+
+/** A question that is not answered as expected. */
+export interface LiveOpen {
+  /** The first of the tries that did not pass. */
+  broke: Mark;
+  /** When that was sent. */
+  since: number;
+  tries: number;
+  /** The tries after it, of the last minute. */
+  again: Mark[];
+  last: Exchange;
+}
+
+export interface LiveFixed {
+  broke: Mark;
+  since: number;
+  again: Mark[];
+  at: number;
+  /** The last try that did not pass. */
+  before: Exchange;
+  exchange: Exchange;
+}
+
+/** What is happening in a project now. */
+export interface LiveProject {
+  name: string;
+  /** When its latest request was sent. */
+  last_at: number;
+  waiting: LiveWait[];
+  open: LiveOpen[];
+  /** How many are open, also those that were left out. */
+  opened: number;
+  fixed: LiveFixed[];
+  /** What was answered in the last minute. */
+  marks: Mark[];
+}
+
 export interface Stretch {
   from: number;
   to: number;

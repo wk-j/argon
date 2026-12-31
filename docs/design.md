@@ -183,13 +183,14 @@ right page to be open.
   these, which leaves the server's code or data.
 - **Request**: headers, bodies, checks, timing, and the request as Hurl.
 - **Compare**: every try of the same request, and what changed between two of them.
-- **Live**: the last minute of every project. A request rises while it waits, on a logarithmic scale of the time to
-  answer, and drifts left once it was answered, so one that hangs is seen by its height. One that is answered within a
-  second appears with its answer: rising and listing it for a moment would only make the page restless. For the same
-  reason the chart keeps its height, rows slide to their place, and the browser's compositor does the drifting. A quick
-  failure does not stand out there, so a list below it has what went wrong in the last hour. The first of those opens by
-  itself; after that only the reader chooses. Pause stops the page, not the requests. When the connection is lost the
-  page stands still, since a request may have been answered unseen.
+- **Live**: each project that sent something in the last hour, as a line that runs to now. What passed is a bead on it. A
+  request that waits climbs away from the line, faster at first, and beside it are how long it has waited, how long this
+  endpoint usually takes (the median of the last 50 that passed) and when argon gives up. What is not answered as expected
+  hangs below the line until it is, also when it broke before the page was opened, and runs to the button that hands it to
+  the agent. Questions not asked for an hour are left to the pages of their project. One that is answered within two
+  seconds has no words of its own: they would only make the page restless. For the same reason what is said stands still,
+  rows slide to their place, and the browser's compositor moves the past. Pause stops the page, not the requests. When
+  the connection is lost the page stands still, since a request may have been answered unseen.
 
 ### Questions
 
@@ -209,8 +210,8 @@ what one can do: search, and choose a theme. Between them is the name of the ope
 of it, pinning and deleting. How to install the CLI is on the page of the projects.
 
 Each resource of a project has a creature, so it is found in any list without reading. Its face shows how the resource
-did: awake, upset when the answer was wrong, asleep when there was none, looking away when argon did not send the
-request. The status or the result always stands beside it in words. A project keeps its creatures as long as it keeps its
+did: awake, upset when the answer was wrong, asleep when there was none, looking up while it is waited for, looking away
+when argon did not send the request. The status or the result always stands beside it in words. A project keeps its creatures as long as it keeps its
 requests; the ninth resource and later ones come in other colours.
 
 Every line and shape says something: how long a coil is, how many requests passed; how many beads are on a line, how
@@ -243,8 +244,8 @@ and tells the page to reload.
 
 The designs are in [ui/](ui/): `session-1` to `session-3` are Story, Timeline and Turning point, D is the endpoints view, A
 the request page and C the compare page. B was the first session page, which listed every request in order and did not
-hold up with thousands. A to C show an approval bar, which was dropped. The live page has the chart of S, in the style of
-the other pages: a page with colours and sizes of its own looked like another application.
+hold up with thousands. A to C show an approval bar, which was dropped. `live-lines` is the live page; its line of the
+time a request may take came from another design, and its button moved to the bottom, where Story has it.
 
 ## Who may use a server
 

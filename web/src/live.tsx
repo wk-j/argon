@@ -1,549 +1,642 @@
-import { type KeyboardEvent, type MouseEvent, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Detail, Exchange } from "./api";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { LiveFixed, LiveOpen, LiveProject, LiveWait, Mark, Session } from "./api";
 import { Face } from "./creatures";
-import { ago, dateTime, duration, forAgent, plural, result, target, time, tones } from "./format";
-import { type Connection, useApi } from "./hooks";
-import { StepBody } from "./pages";
-import { CopyButton, Icon, Notice, ResultPill, Safe } from "./ui";
+import { count, dateTime, duration, plural, projectPath, result, span, target, time, tones } from "./format";
+import { type Connection, navigate, useApi, useMeasure, useNow } from "./hooks";
+import { openForAgent, relaxed, whatToDo } from "./story";
+import { AllWell, Change, HandOver, Icon, Link, Notice, Safe, verdict } from "./ui";
 
-/** How much time the field shows. */
-const span = 60_000;
-/** From this many milliseconds on, a request is drawn as a climb and is worth a look. */
+/** An agent that sent nothing for longer is not at work. */
+const atWorkFor = 5 * 60_000;
+/** From this many milliseconds on, a request that waits has a place of its own, and its answer a hill on the line. */
+const long = 2000;
 const slow = 1000;
-/** The field starts here; what is quicker lies on the line. */
-const floor = 10;
-const atMost = 500;
-/** Up to this width the field has no room for names beside its marks. */
-const narrow = 460;
-
-const steps = [
-  [10, "10 ms"],
-  [100, "100 ms"],
-  [1000, "1 s"],
-  [10_000, "10 s"],
-  [60_000, "1 min"],
-  [600_000, "10 min"],
-] as const;
+/** How long the answer to one that waited stays there. */
+const answered = 3000;
+/** Above the line of a project: how many that wait have a place, and how high it is. */
+const mostWaits = 3;
+const waitHeight = 112;
+/** Below the line: how many that are open or were fixed have a row. */
+const mostOpen = 3;
+const mostFixed = 2;
+const openHeight = 68;
+const fixedHeight = 114;
+/** How high a request rises in a minute. */
+const rise = 88;
+const longest = 600_000;
+/** The server gives no more marks than this. */
+const mostMarks = 600;
+/** Above the lines, for the hours. */
+const head = 40;
+/** The past is redrawn this often. Between that the browser only moves it. */
+const chapter = 600_000;
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-const isSending = (e: Exchange) => e.outcome === "sending";
-const endOf = (e: Exchange) => e.created_at + e.duration_ms;
-const short = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1)}…` : text);
-const hostOf = (url: string) => /^https?:\/\/([^/?#]*)/.exec(url)?.[1] ?? url;
-const nameOf = (e: Exchange) => short(`${e.method} ${target(e.url).split("?")[0]}`, 36);
+const atWork = (s: Session, now: number) => s.sending > 0 || now - s.last_at < atWorkFor;
 
-/** The time, every so many milliseconds, or in each frame for 0. It stands still when not running, and after until. */
-function useClock(every: number, running: boolean, until = Number.POSITIVE_INFINITY) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (!running) return;
-    let timer = 0;
-    let frame = 0;
-    const tick = () => {
-      const at = Date.now();
-      setNow(at);
-      if (at > until) return;
-      if (every) timer = window.setTimeout(tick, every);
-      else frame = requestAnimationFrame(tick);
-    };
-    tick();
-    return () => {
-      clearTimeout(timer);
-      cancelAnimationFrame(frame);
-    };
-  }, [every, running, until]);
-  return now;
+interface HeadProps {
+  sessions: Session[];
+  pausedAt?: number;
+  onPause: (at?: number) => void;
 }
 
-interface List {
-  exchanges: Exchange[];
-  more: boolean;
-}
-
-/** Requests that went wrong in the same way, as their latest. */
-interface Look {
-  key: string;
-  latest: Exchange;
-  ids: number[];
-}
-
-/** What went wrong, was slow, or is being sent, latest first: a row stays where it is when its request is answered. */
-function worthALook(recent: Exchange[], troubles: Exchange[]): Look[] {
-  const one = (e: Exchange): Look => ({ key: String(e.id), latest: e, ids: [e.id] });
-  const groups = new Map<string, Look>();
-  for (const e of troubles) {
-    const key = JSON.stringify([e.project, e.method, e.url, e.why, result(e)]);
-    const group = groups.get(key);
-    if (group) group.ids.push(e.id);
-    else groups.set(key, { key, latest: e, ids: [e.id] });
-  }
-  const others = recent.filter((e) => isSending(e) || (e.outcome === "passed" && e.duration_ms >= slow)).map(one);
-  return [...groups.values(), ...others].sort((a, b) => b.latest.created_at - a.latest.created_at);
-}
-
-/** Every request as it happens, of all projects. */
-export function LivePage({ query, connection, lastAt }: { query: string; connection: Connection; lastAt: number }) {
-  const path = (about: Record<string, string>) => `/api/exchanges?${new URLSearchParams({ ...about, q: query })}`;
-  const recent = useApi<List>(path({ within: "1m", limit: String(atMost) }));
-  const troubles = useApi<List>(path({ within: "1h", outcome: "failed,no_response,blocked", limit: "50" }));
-  const [paused, setPaused] = useState<{ recent: List; troubles: List }>();
-  const missed = useMissed(paused?.recent, recent.data);
-  const shown = paused ?? { recent: recent.data, troubles: troubles.data };
-  const items = shown.recent?.exchanges ?? none;
-  const looks = useMemo(() => worthALook(items, shown.troubles?.exchanges ?? none), [items, shown.troubles]);
-
-  // The first thing that went wrong opens by itself. After that only the reader chooses, so nothing changes under them.
-  const first = looks.find((l) => l.latest.outcome !== "passed" && !isSending(l.latest))?.latest.id;
-  const [opened, setOpened] = useState(first);
-  const open = (id: number) => startTransition(() => setOpened(id));
-  useEffect(() => {
-    if (opened === undefined && first !== undefined) open(first);
-  }, [opened, first]);
-
-  if (!recent.data || !troubles.data) return <Notice title={(recent.error ?? troubles.error)!.message} />;
-  const offline = connection === "offline";
-  const running = !paused && !offline;
+export function LiveHead({ sessions, pausedAt, onPause }: HeadProps) {
+  const now = useNow(5000);
+  const agents = sessions.filter((s) => atWork(s, now)).length;
   return (
-    <div className="watch">
-      <div className="watch-main">
-        <header className="watch-head">
-          <h1>Live</h1>
-          <Facts items={items} running={running} offline={offline} cut={!!shown.recent?.more} />
-          <button
-            type="button"
-            aria-pressed={!!paused}
-            disabled={offline && !paused}
-            title={paused ? undefined : "Stops this page. Requests are still sent and recorded."}
-            onClick={() => setPaused(paused ? undefined : { recent: recent.data!, troubles: troubles.data! })}
-          >
-            {paused ? `Resume${missed ? `, ${missed} new` : ""}` : "Pause"}
-          </button>
-        </header>
-        <Field items={items} opened={opened} onOpen={open} running={running} offline={offline} lastAt={lastAt} />
-        <Looks looks={looks} opened={opened} onOpen={open} running={running} />
-      </div>
-      <section className="opened" aria-label="Opened request" key={opened}>
-        {opened === undefined ? (
-          <Notice title="Nothing went wrong in the last hour">
-            <p>Choose a request to see what was sent and what came back.</p>
-          </Notice>
-        ) : (
-          <Opened id={opened} running={running} />
-        )}
-      </section>
+    <div className="head">
+      <h1>{pausedAt ? `Paused at ${time(pausedAt)}` : agents ? `${plural(agents, "agent")} at work` : "No agent is at work"}</h1>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={pausedAt ? "Resume" : "Pause"}
+        title={pausedAt ? "Resume" : "Stops this page. Requests are still sent and recorded."}
+        onClick={() => onPause(pausedAt ? undefined : Date.now())}
+      >
+        <Icon name={pausedAt ? "resume" : "pause"} size={16} />
+      </button>
     </div>
   );
 }
 
-const none: Exchange[] = [];
-
-/** How many requests came since the page was paused. */
-function useMissed(paused: List | undefined, current: List | undefined) {
-  const [ids, setIds] = useState<ReadonlySet<number>>(new Set());
-  useEffect(() => {
-    if (!paused) return setIds(new Set());
-    const last = paused.exchanges[0]?.id ?? 0;
-    // Added up, because those older than a minute leave the list.
-    setIds((before) => new Set([...before, ...(current?.exchanges ?? []).map((e) => e.id).filter((id) => id > last)]));
-  }, [paused, current]);
-  return ids.size;
+/** Where things are across the page: the past, now, what is said about it, and the lines to the button. */
+interface Field {
+  now: number;
+  /** Where the words begin, and how wide they are. */
+  words: number;
+  room: number;
+  rail: number;
+  seconds: number;
+  /** Pixels in a second. */
+  pace: number;
+  /** The names of the projects are above their lines, and not beside them. */
+  inside: boolean;
 }
 
-function Facts({ items, running, offline, cut }: { items: Exchange[]; running: boolean; offline: boolean; cut: boolean }) {
-  const now = useClock(1000, running);
-  if (offline) return <p className="facts">Not connected. This is how it was at {time(now)}.</p>;
-  const current = items.filter((e) => isSending(e) || endOf(e) > now - span);
-  // Quick ones would come and go in here. Last, so that nothing moves when it changes.
-  const sending = current.filter((e) => isSending(e) && now - e.created_at >= slow).length;
-  return (
-    <p className="facts">
-      {[
-        current.length > 0 && plural(new Set(current.map((e) => hostOf(e.url))).size, "API"),
-        current.length > 0 && plural(new Set(current.map((e) => e.project)).size, "project"),
-        cut && `only the newest ${atMost} are shown`,
-        sending > 0 && `${sending} being sent`,
-      ]
-        .filter(Boolean)
-        .join("  ·  ")}
-    </p>
-  );
+function fieldOf(width: number, inside: boolean): Field {
+  const wide = width >= 900;
+  const tight = width < 560;
+  const rail = width - (wide ? 104 : tight ? 26 : 62);
+  const gap = wide ? 46 : tight ? 34 : 42;
+  const now = tight ? 66 : rail - (wide ? 62 : 34) - Math.min(440, Math.max(280, width * 0.293)) - gap;
+  const seconds = now >= 400 ? 60 : now >= 180 ? 30 : 10;
+  return { now, words: now + gap, room: rail - (wide ? 62 : 34) - now - gap, rail, seconds, pace: (now - 12) / seconds, inside };
 }
 
-interface FieldProps {
-  items: Exchange[];
-  opened?: number;
-  onOpen: (id: number) => void;
-  running: boolean;
-  offline: boolean;
-  /** When the latest request of all was sent. */
-  lastAt: number;
+/** How high a request is after it waited so long: first up to its place, and then slower and slower. */
+function climb(ms: number, place = 0) {
+  const part = Math.min(1, ms / 1600);
+  return place * waitHeight * part * part * (3 - 2 * part) + (ms <= 500 ? 0 : (rise * Math.log(ms / 500)) / Math.log(120));
+}
+
+/** The way of a request from ms on until it waited to ms, and back to the line when it was answered. */
+function hill(x: number, from: number, to: number, pace: number, place: number | undefined, back: boolean) {
+  const points = Array.from({ length: 61 }, (_, i) => {
+    const ms = from + (to - from) * (i / 60) ** 3;
+    return `${(x + (ms / 1000) * pace).toFixed(1)} ${(-climb(ms, place)).toFixed(1)}`;
+  });
+  const end = x + (to / 1000) * pace;
+  return `M${points.join("L")}${back ? `C${(end + 9).toFixed(1)} ${(-climb(to, place)).toFixed(1)} ${(end + 5).toFixed(1)} 0 ${(end + 15).toFixed(1)} 0` : ""}`;
+}
+
+/** The time each second. It stands still when the page does. */
+function useClock(running: boolean, pausedAt?: number) {
+  const [now, setNow] = useState(Date.now);
+  useLayoutEffect(() => {
+    setNow(Date.now());
+    if (!running) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
+  return pausedAt ?? now;
 }
 
 /**
- * The last minute, with now at the right. A request rises while it waits, on a scale of 10 ms to 1 minute, and drifts
- * left once it was answered.
+ * Moves an element as if it had begun to at since, and evenly after that: the browser does it, without drawing again.
+ * It stands where it was at a time when one is given.
  */
-function Field({ items, opened, onOpen, running, offline, lastAt }: FieldProps) {
-  const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
+function useRun<E extends Element>(keyframes: () => Keyframe[], length: number, since: number, stood: number | undefined, deps: unknown[]) {
+  const ref = useRef<E>(null);
   useLayoutEffect(() => {
-    const measure = () => setSize({ width: box.current!.clientWidth, height: box.current!.clientHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(box.current!);
-    return () => observer.disconnect();
-  }, []);
-
-  const sending = useMemo(() => items.filter(isSending).reverse(), [items]); // longest first
-  const finished = useMemo(() => items.filter((e) => !isSending(e)), [items]);
-  const latest = useMemo(() => finished.reduce((last, e) => Math.max(last, endOf(e)), 0), [finished]);
-  const chosen = items.find((e) => e.id === opened);
-  // Each frame is drawn only while a slow request rises. What was answered is moved by the browser itself.
-  const rising = sending.some((e) => Date.now() - e.created_at >= slow);
-  const now = useClock(calm.matches ? 1000 : rising ? 0 : sending.length ? 100 : 500, running, sending.length ? undefined : latest + span);
-  const waited = (e: Exchange) => Math.max(0, now - e.created_at);
-
-  const left = 60;
-  const right = size.width - 18;
-  const top = 54; // a name fits between the title and a mark at the top
-  const bottom = size.height - 34;
-  const width = right - left;
-  const ceiling = sending.some((e) => waited(e) > span) || finished.some((e) => e.duration_ms > span) ? 600_000 : span;
-  const x = (at: number) => right - ((now - at) / span) * width;
-  const y = (ms: number) => heightOf(ms, ceiling, top, bottom);
-
-  const scale = useMemo(
-    () => (
-      <svg width={size.width} height={size.height} aria-hidden="true">
-        <text className="tick" x="10" y="14">
-          Time to answer
-        </text>
-        {steps.map(([ms, label]) => {
-          if (ms > ceiling) return null;
-          const at = heightOf(ms, ceiling, top, bottom);
-          return (
-            <g key={ms}>
-              <path className="grid" d={`M${left} ${at}H${right}`} />
-              <text className="tick" x="10" y={at + 4}>
-                {label}
-              </text>
-            </g>
-          );
-        })}
-        {[60, 45, 30, 15, 0].map(
-          (s) =>
-            (width > narrow || s % 30 === 0) && (
-              <text key={s} className="tick" x={right - (s / 60) * width} y={bottom + 28} textAnchor={s === 60 ? "start" : s ? "middle" : "end"}>
-                {s ? `${s} s ago` : "now"}
-              </text>
-            ),
-        )}
-      </svg>
-    ),
-    [size, width, right, bottom, ceiling],
-  );
-  // Drawn once for each list and then only moved: x is counted from the latest end.
-  const marks = useMemo(
-    () => width > 0 && <Marks finished={finished} from={latest} width={width} ceiling={ceiling} top={top} bottom={bottom} opened={opened} />,
-    [finished, latest, width, ceiling, bottom, opened],
-  );
-  const past = useRef<HTMLDivElement>(null);
-  const stood = running && !calm.matches ? undefined : now;
-  useLayoutEffect(() => {
-    if (!past.current || !latest) return;
-    // From the time of this frame, so that a new list goes on exactly where the one before it was.
-    const frame = Number(document.timeline.currentTime);
-    const from = right - (((stood ?? Date.now() - performance.now() + frame) - latest) / span) * width;
-    const to = stood === undefined ? from - 1.1 * width : from;
-    const drift = past.current.animate({ transform: [`translateX(${from}px)`, `translateX(${to}px)`] }, { duration: 1.1 * span, fill: "forwards" });
-    drift.startTime = frame;
-    return () => drift.cancel();
-  }, [latest, right, width, stood]);
-  const visible = sending.length > 0 || latest > now - span;
-
-  const choose = (event: MouseEvent) => {
-    const { left: boxLeft, top: boxTop } = box.current!.getBoundingClientRect();
-    let nearest: number | undefined;
-    let distance = 28;
-    for (const e of items) {
-      const [ex, ey] = isSending(e) ? [right, y(waited(e))] : [x(endOf(e)), y(e.duration_ms)];
-      const d = Math.hypot(event.clientX - boxLeft - ex, event.clientY - boxTop - ey);
-      if (ex >= left - 5 && d < distance) [nearest, distance] = [e.id, d];
+    if (!ref.current) return;
+    const run = ref.current.animate(keyframes(), { duration: length, fill: "both" });
+    if (stood === undefined) run.startTime = since - (Date.now() - performance.now());
+    else {
+      run.pause();
+      run.currentTime = Math.min(length, Math.max(0, stood - since));
     }
-    if (nearest !== undefined) onOpen(nearest);
-  };
-  const step = (event: KeyboardEvent) => {
-    const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (!by) return;
-    event.preventDefault();
-    const order = [...finished.filter((e) => endOf(e) > now - span).sort((a, b) => endOf(a) - endOf(b)), ...sending];
-    const at = order.findIndex((e) => e.id === opened);
-    const next = order[at < 0 ? order.length - 1 : at + by];
-    if (next) onOpen(next.id);
-  };
+    return () => run.cancel();
+  }, [length, since, stood, ...deps]);
+  return ref;
+}
 
-  // Quick ones are answered before there is anything to read. They appear with their answer.
-  const climbing = sending.filter((e) => waited(e) >= slow);
-  let labelled = Number.NEGATIVE_INFINITY; // climbing is sorted from the top down
+/** Lets an element slide to its new height. */
+function useSlide<E extends HTMLElement>(y: number) {
+  const ref = useRef<E>(null);
+  const was = useRef(y);
+  useLayoutEffect(() => {
+    const from = was.current - y;
+    was.current = y;
+    // Added to one that is under way, so that it goes on from where it is.
+    if (from && !calm.matches) ref.current?.animate({ transform: [`translateY(${from}px)`, "translateY(0)"] }, { duration: 420, easing: "cubic-bezier(0.3, 0, 0.2, 1)", composite: "add" });
+  }, [y]);
+  return ref;
+}
+
+/** A request that waits, or did until a moment ago, and its place above the line. */
+interface Slot {
+  project: string;
+  wait: LiveWait;
+  place: number;
+  answer?: Mark;
+}
+
+/** Keeps each in the place it got, so that nothing moves when another one is answered. */
+function useSlots(projects: LiveProject[], now: number) {
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const next = projects.flatMap((p) => {
+    const kept = slots.flatMap((s): Slot[] => {
+      if (s.project !== p.name) return [];
+      const wait = p.waiting.find((w) => w.exchange.id === s.wait.exchange.id);
+      if (wait) return [{ ...s, wait }];
+      const answer = p.marks.find((m) => m.id === s.wait.exchange.id);
+      // One that went wrong has its row below the line.
+      return answer?.outcome === "passed" && now - answer.at < answered ? [{ ...s, answer }] : [];
+    });
+    for (const wait of p.waiting) {
+      if (now - wait.exchange.created_at < long || kept.some((s) => s.wait.exchange.id === wait.exchange.id)) continue;
+      const place = Array.from({ length: mostWaits }, (_, i) => i).find((i) => !kept.some((s) => s.place === i));
+      if (place !== undefined) kept.push({ project: p.name, wait, place });
+    }
+    return kept;
+  });
+  const saying = (list: Slot[]) => list.map((s) => `${s.wait.exchange.id} ${s.place} ${s.answer?.id}`).join();
+  if (saying(next) !== saying(slots)) setSlots(next);
+  return next;
+}
+
+interface Row {
+  key: number;
+  /** Below the line. */
+  y: number;
+  height: number;
+  open?: LiveOpen;
+  fixed?: LiveFixed;
+  /** Those that have no row of their own. */
+  rest?: LiveOpen[];
+}
+
+interface Band {
+  project: LiveProject;
+  slots: Slot[];
+  rows: Row[];
+  top: number;
+  height: number;
+  /** Where its line is, from its top. */
+  line: number;
+  quiet: boolean;
+}
+
+function bandsOf(projects: LiveProject[], slots: Slot[], now: number, inside: boolean): Band[] {
+  let top = head;
+  const bands = projects.map((project) => {
+    const own = slots.filter((s) => s.project === project.name);
+    const fixed = project.fixed.filter((f) => now - f.at < 60_000).slice(-mostFixed);
+    const shown = project.opened > mostOpen ? project.open.slice(-(mostOpen - 1)) : project.open;
+    const rest = project.open.slice(0, project.open.length - shown.length);
+    const rows: Row[] = [
+      ...shown.map((open) => ({ key: open.broke.id, y: 0, height: openHeight, open })),
+      ...fixed.map((f) => ({ key: f.broke.id, y: 0, height: fixedHeight, fixed: f })),
+    ].sort((a, b) => a.key - b.key);
+    if (rest.length) rows.unshift({ key: 0, y: 0, height: openHeight, rest });
+    let below = 32;
+    for (const row of rows) {
+      row.y = below + 38;
+      below += row.height;
+    }
+    const quiet = now - project.last_at >= atWorkFor && project.waiting.length === 0 && rows.length === 0;
+    const names = inside && !quiet ? 74 : 0;
+    const line = quiet ? 26 : names + Math.max(inside ? 26 : 62, own.length && 26 + waitHeight * (1 + Math.max(...own.map((s) => s.place))));
+    return { project, slots: own, rows, top: 0, line, height: quiet ? 52 : line + Math.max(inside ? 40 : 66, below + 6), quiet };
+  });
+  // Those at work first. Each stays in its place while it is.
+  for (const band of [...bands.filter((b) => !b.quiet), ...bands.filter((b) => b.quiet)]) {
+    band.top = top;
+    top += band.height;
+  }
+  return bands;
+}
+
+interface Props {
+  query: string;
+  sessions: Session[];
+  connection: Connection;
+  pausedAt?: number;
+  onPause: (at?: number) => void;
+}
+
+/**
+ * Each project as a line that runs to now. A request that waits climbs away from it; what is not answered as expected
+ * hangs below it until it is, and leads to the button that hands it to the agent.
+ */
+export function LivePage({ query, sessions, connection, pausedAt, onPause }: Props) {
+  const { data, error } = useApi<LiveProject[]>(`/api/live?${new URLSearchParams({ q: query })}`);
+  const [kept, setKept] = useState(data);
+  if (!pausedAt && kept !== data) setKept(data);
+  const running = !pausedAt && connection !== "offline";
+  const now = useClock(running, pausedAt);
+  useEffect(() => () => onPause(undefined), []);
+  const projects = kept ?? none;
+  const slots = useSlots(projects, now);
+  const [box, place] = useMeasure((e: HTMLDivElement) => ({ width: e.clientWidth, height: e.clientHeight, inside: e.getBoundingClientRect().left < 200 }), { width: 0, height: 0, inside: false }, [projects.length > 0]);
+  const field = useMemo(() => fieldOf(place.width, place.inside), [place.width, place.inside]);
+
+  if (!kept) return <Notice title={error!.message} />;
+  if (projects.length === 0)
+    return (
+      <Notice title={query ? `Nothing in the last hour matches “${query}”` : "Nothing was sent in the last hour"}>
+        <p>{!query && sessions[0] && `The latest request was sent at ${dateTime(sessions[0].last_at)}. `}New ones appear here by themselves.</p>
+      </Notice>
+    );
+
+  const bands = bandsOf(projects, slots, now, field.inside);
+  const height = Math.max(...bands.map((b) => b.top + b.height));
+  // Every line that is open has a way of its own down to the button. The first goes furthest right, so none cross.
+  const open = [...bands].sort((a, b) => a.top - b.top).flatMap((b) => b.rows.filter((r) => !r.fixed).map((row) => ({ band: b.project.name, row })));
+  const apart = Math.min(12, (field.inside ? 24 : 40) / Math.max(1, open.length - 1));
+  const rails = new Map(open.map(({ band, row }, i) => [`${band} ${row.key}`, field.rail + ((open.length - 1) / 2 - i) * apart]));
+  const stood = running && !calm.matches ? undefined : now;
+  const passed = projects.reduce((sum, p) => sum + p.marks.filter((m) => m.outcome === "passed" && now - m.at < 60_000).length, 0);
+
   return (
-    // biome-ignore lint: the arrow keys do what a click does
-    <div ref={box} className="field-box" tabIndex={0} role="group" aria-label="Requests of the last minute. The left and right arrow keys choose one." onClick={choose} onKeyDown={step}>
-      {width > 0 && scale}
-      <div className="field-past">
-        <div ref={past}>
-          <svg aria-hidden="true">
-            {marks}
-            {width > 0 && chosen && !isSending(chosen) && (
-              <Callout exchange={chosen} x={((endOf(chosen) - latest) / span) * width} y={y(chosen.duration_ms)} at={x(endOf(chosen))} left={left} right={right} bottom={bottom} />
-            )}
-          </svg>
-        </div>
+    <div className="watching">
+      <div className="lines" ref={box} style={{ minHeight: height + 10 }}>
+        {place.width > 0 && (
+          <>
+            <Hours field={field} height={height} />
+            {bands.map((band) => (
+              <Line
+                key={band.project.name}
+                band={band}
+                sessions={sessions.filter((s) => s.project === band.project.name)}
+                field={field}
+                now={now}
+                stood={stood}
+                end={place.height}
+                rail={(row) => rails.get(`${band.project.name} ${row.key}`)!}
+              />
+            ))}
+          </>
+        )}
       </div>
-      {width > 0 && (
-        <svg width={size.width} height={size.height} aria-hidden="true" className={offline ? "unsure" : undefined}>
-          <defs>
-            <linearGradient id="climb" x1="0" y1="0" x2="0" y2="1">
-              <stop className="climb" offset="0" stopOpacity="0.22" />
-              <stop className="climb" offset="1" stopOpacity="0" />
-            </linearGradient>
-            {/* What gets older than the field fades out, as the lists do at their ends. */}
-            <linearGradient id="leaving" gradientUnits="userSpaceOnUse" x1={left} x2={left + 48} y1="0" y2="0">
-              <stop offset="0" stopColor="#000" />
-              <stop offset="1" stopColor="#fff" />
-            </linearGradient>
-            <mask id="minute" maskUnits="userSpaceOnUse" x={left} y="0" width={width + 24} height={size.height}>
-              <rect x={left} y="0" width={width + 24} height={size.height} fill="url(#leaving)" />
-            </mask>
-          </defs>
-          <g mask="url(#minute)">
-            {climbing.map((e, i) => {
-              const line = climb(waited(e), right, width, y);
-              return (
-                <g key={e.id} className="climbing">
-                  {i === 0 && <path d={`${line}V${bottom}H${right - (Math.min(waited(e), span) / span) * width}Z`} fill="url(#climb)" stroke="none" />}
-                  <path className="line" d={line} />
-                </g>
-              );
-            })}
-          </g>
-          {climbing.map((e) => {
-            const ms = waited(e);
-            const at = y(ms);
-            const main = labelled === Number.NEGATIVE_INFINITY;
-            const label = main || at - labelled > 38;
-            if (label) labelled = at;
-            return (
-              <g key={e.id} className={e.id === opened ? "climbing chosen" : "climbing"}>
-                <circle className="glow" cx={right} cy={at} r="14" />
-                <circle className="head" cx={right} cy={at} r="6" />
-                {label && (
-                  <g textAnchor="end">
-                    <text className={main ? "timer main" : "timer"} x={right - 18} y={at - 25}>
-                      {duration(ms)}
-                    </text>
-                    <text className="route-name" x={right - 18} y={at - 9}>
-                      {nameOf(e)}
-                    </text>
-                  </g>
-                )}
-              </g>
-            );
-          })}
-        </svg>
-      )}
-      {!visible && (
-        <div className="field-empty">
-          <strong>Nothing sent in the last minute</strong>
-          <span>The latest request was {ago(lastAt, Date.now()) === "now" ? "just now" : `at ${dateTime(lastAt)}`}. New ones appear here by themselves.</span>
-        </div>
-      )}
+      <footer className="ends" style={{ paddingRight: Math.max(0, place.width - field.rail - (field.inside ? 33 : 41)), "--edge": `${place.width - field.rail + 30}px` } as CSSProperties}>
+        {open.length > 0 ? <HandOver text={textOf(projects)} note={`${count(projects.reduce((sum, p) => sum + p.opened, 0))} still open, with proof`} /> : <AllWell note={passed ? `${count(passed)} answered as expected` : "Nothing went wrong in the last hour"} />}
+      </footer>
     </div>
   );
 }
 
-/** Where a duration lies between bottom and top, on a logarithmic scale. */
-const heightOf = (ms: number, ceiling: number, top: number, bottom: number) =>
-  bottom - (Math.log(Math.min(Math.max(ms, floor), ceiling) / floor) / Math.log(ceiling / floor)) * (bottom - top);
+const none: LiveProject[] = [];
 
-/** The way of a request that waited ms, ending at x = end. What is older than the field is left out. */
-function climb(ms: number, end: number, width: number, y: (ms: number) => number) {
-  const from = Math.max(0, ms - span);
-  const points = Array.from({ length: 49 }, (_, i) => {
-    const at = from + (ms - from) * (i / 48) ** 2; // it rises fastest at first
-    return `${(end - ((ms - at) / span) * width).toFixed(1)} ${y(at).toFixed(1)}`;
-  });
-  return `M${points.join("L")}`;
-}
+const toneOf = (row: Row) => tones[(row.open ?? row.rest!.at(-1)!).last.outcome];
 
-interface MarksProps {
-  finished: Exchange[];
-  /** The time at x = 0. */
-  from: number;
-  width: number;
-  ceiling: number;
-  top: number;
-  bottom: number;
-  opened?: number;
-}
+const textOf = (projects: LiveProject[]) => `These requests are not answered as expected yet:
+${projects
+  .filter((p) => p.open.length > 0)
+  .map((p) => `argon project "${p.name}":\n${p.open.map((o) => openForAgent(o.last)).join("\n")}${p.opened > p.open.length ? `\nand ${p.opened - p.open.length} more: argon list --failed` : ""}`)
+  .join("\n")}
+${whatToDo}`;
 
-function Marks({ finished, from, width, ceiling, top, bottom, opened }: MarksProps) {
-  const y = (ms: number) => heightOf(ms, ceiling, top, bottom);
-  const taken: [number, number][] = [];
-  // Ordinary ones first, so that they never cover the others.
-  const order = [...finished].sort((a, b) => Number(a.outcome !== "passed") - Number(b.outcome !== "passed"));
-  return order.map((e) => {
-    const x = ((endOf(e) - from) / span) * width;
-    const at = y(e.duration_ms);
-    const long = e.duration_ms >= slow;
-    // A name is left out where another one is, and for the chosen one, which has its own. The list has them all.
-    const named = long && width > narrow && e.id !== opened && !taken.some(([tx, ty]) => Math.abs(tx - x) < 260 && Math.abs(ty - at) < 40);
-    if (named) taken.push([x, at]);
-    return (
-      <g key={e.id} className={`mark-${e.outcome}`}>
-        {long && <path className="line" d={climb(e.duration_ms, x, width, y)} />}
-        <Shape outcome={e.outcome} x={x} y={at} big={long} />
-        {named && (
-          <g textAnchor="end">
-            <text className="why" x={x - 13} y={at - 27}>
-              {short(e.why, 38)}
-            </text>
-            <text className="route-name" x={x - 13} y={at - 11}>
-              {e.outcome === "passed" ? duration(e.duration_ms) : `${result(e)} after ${duration(e.duration_ms)}`}
-            </text>
-          </g>
-        )}
-      </g>
-    );
-  });
-}
-
-/** Each outcome has its own shape, so colour is not the only sign. */
-function Shape({ outcome, x, y, big }: { outcome: Exchange["outcome"]; x: number; y: number; big: boolean }) {
-  if (outcome === "failed") return <path className="cross" d={`M${x - 6} ${y - 6}l12 12m0 -12l-12 12`} />;
-  if (outcome === "no_response") return <rect className="solid" x={x - 7} y={y - 7} width="14" height="14" rx="3" />;
-  if (outcome === "blocked") return <rect className="solid" x={x - 9} y={y - 3} width="18" height="6" rx="3" />;
-  return <circle className="solid" cx={x} cy={y} r={big ? 7 : 4.5} />;
-}
-
-interface CalloutProps {
-  exchange: Exchange;
-  /** Where its mark is among the others, which are moved together. */
-  x: number;
-  y: number;
-  /** Where the mark is in the field. */
-  at: number;
-  left: number;
-  right: number;
-  bottom: number;
-}
-
-/** Names the chosen request, beside its mark. */
-function Callout({ exchange: e, x, y, at, left, right, bottom }: CalloutProps) {
-  const words = useRef<SVGGElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => setWidth(words.current!.getBBox().width + 28), [e]);
-  // On the side where time has passed, so that it does not cover what is being sent; or on the other; or above or below.
-  const before = at - width - 22 >= left + 48; // clear of where the field fades
-  const beside = before || at + 22 + width <= right;
-  // Above or below, it goes from one end of the field to the other as its mark does.
-  const boxX = before ? x - width - 22 : beside ? x + 22 : Math.round(x - ((at - left) / (right - left)) * width);
-  const boxY = beside ? Math.min(y - 23, bottom - 36) : y > 70 ? y - 66 : y + 20;
+function Hours({ field, height }: { field: Field; height: number }) {
+  const { now, seconds, pace } = field;
+  const said = (s: number) => (s === 60 ? "1 min ago" : `${s} s${s === seconds ? " ago" : ""}`);
   return (
-    <g className={`callout ${tones[e.outcome]}`}>
-      <circle className="ring" cx={x} cy={y} r="14" />
-      <rect x={boxX} y={boxY} width={width} height="46" rx="14" />
-      <g ref={words}>
-        <text className="why" x={boxX + 14} y={boxY + 19}>
-          {short(e.why, 40)}
-        </text>
-        <text className="route-name" x={boxX + 14} y={boxY + 37}>
-          {nameOf(e)}
-          <tspan dx="8">{result(e)}</tspan>
-        </text>
-      </g>
-    </g>
+    <svg className="axis" aria-hidden="true">
+      {now > 150 && (
+        <>
+          <text x="32" y="26">
+            {said(seconds)}
+          </text>
+          <text x={now - (seconds / 2) * pace} y="26" textAnchor="middle">
+            {said(seconds / 2)}
+          </text>
+        </>
+      )}
+      <text className="now" x={now} y="26" textAnchor="middle">
+        now
+      </text>
+      <path d={`M${now} 42V${height}`} />
+    </svg>
   );
 }
 
-function Looks({ looks: all, opened, onOpen, running }: { looks: Look[]; opened?: number; onOpen: (id: number) => void; running: boolean }) {
-  const now = useClock(100, running && all.some((l) => isSending(l.latest))); // a request is listed once it is slow
-  const looks = all.filter(({ latest: e }) => !isSending(e) || now - e.created_at >= slow);
-  // Rows slide to their new place.
-  const list = useRef<HTMLUListElement>(null);
-  const before = useRef(new Map<string, number>());
-  const order = looks.map((l) => l.key).join("\n");
-  useLayoutEffect(() => {
-    const places = new Map<string, number>();
-    for (const [i, row] of [...(list.current?.children ?? [])].entries()) {
-      const { key } = looks[i]!;
-      const top = (row as HTMLElement).offsetTop;
-      places.set(key, top);
-      if (calm.matches || before.current.size === 0) continue;
-      const was = before.current.get(key);
-      if (was === undefined) row.animate({ opacity: [0, 1] }, 200);
-      else if (was !== top) row.animate({ transform: [`translateY(${was - top}px)`, "none"] }, { duration: 200, easing: "ease-out" });
-    }
-    before.current = places;
-  }, [order]);
-  const step = (event: KeyboardEvent) => {
-    const by = { ArrowUp: "previousElementSibling", ArrowDown: "nextElementSibling" }[event.key] as "previousElementSibling" | "nextElementSibling" | undefined;
-    if (!by) return;
-    event.preventDefault();
-    const button = (event.target as Element).closest("li")?.[by]?.querySelector("button");
-    button?.focus();
-    button?.click();
-  };
-  if (looks.length === 0) return null;
+interface LineProps {
+  band: Band;
+  sessions: Session[];
+  field: Field;
+  now: number;
+  stood?: number;
+  /** Where the lines leave for the button, from the top of the page. */
+  end: number;
+  rail: (row: Row) => number;
+}
+
+function Line({ band, sessions, field, now, stood, end, rail }: LineProps) {
+  const { project, slots, rows, line, quiet } = band;
+  const ref = useSlide<HTMLElement>(band.top);
+  const working = sessions.filter((s) => atWork(s, now));
+  const latest = [...(working.length ? working : sessions)].sort((a, b) => b.last_at - a.last_at)[0];
+  const passed = project.marks.filter((m) => m.outcome === "passed" && now - m.at < 60_000).length;
+  const without = project.waiting.filter((w) => now - w.exchange.created_at >= long).length - slots.filter((s) => !s.answer).length;
+  const silence = now - project.last_at;
+  const said =
+    passed > 0
+      ? `${project.marks.length === mostMarks ? "more than " : ""}${count(passed)} answered as expected`
+      : project.waiting.length > 0
+        ? "nothing else was answered in the last minute"
+        : `nothing sent for ${span(silence)}`;
   return (
-    <section className="looks">
-      <h2 title="Slow in the last minute, or went wrong in the last hour">Worth a look</h2>
-      <ul onKeyDown={step} ref={list}>
-        {looks.map(({ key, latest: e, ids }) => (
-          <li key={key}>
-            <button type="button" className="row with-mark" aria-current={ids.some((id) => id === opened) ? "true" : undefined} onClick={() => onOpen(e.id)} title={`${e.why}, ${e.project}, ${dateTime(e.created_at)}`}>
-              <Face project={e.project} resource={e.resource} outcome={e.outcome} size={28} />
-              <span className="row-title">{e.why}</span>
-              <strong className={`row-side ${tones[e.outcome]}`}>
-                {isSending(e) ? duration(Math.max(0, now - e.created_at)) : e.outcome === "passed" ? duration(e.duration_ms) : `${result(e)}${ids.length > 1 ? ` ×${ids.length}` : ""}`}
-              </strong>
-              <code className="row-sub">
-                {e.method} <Safe text={target(e.url)} />
-              </code>
-            </button>
-          </li>
-        ))}
-      </ul>
+    <section ref={ref} className={quiet ? "line silent quieter" : silence >= atWorkFor && project.waiting.length === 0 ? "line silent" : "line"} style={{ top: band.top, height: band.height, "--now": `${field.now}px`, "--words": `${field.words}px`, "--room": `${field.room}px`, "--line-at": `${line}px` } as CSSProperties} aria-label={project.name}>
+      <header>
+        <h2>
+          <Link to={projectPath(project.name)}>{project.name}</Link>
+        </h2>
+        {quiet ? (
+          <span>quiet for {span(silence)}</span>
+        ) : (
+          latest && (
+            <>
+              <Link to={`/session/${latest.id}`}>{latest.title}</Link>
+              <span>{[latest.agent, working.length > 1 && `and ${plural(working.length - 1, "more session")}`].filter(Boolean).join(" ")}</span>
+            </>
+          )
+        )}
+      </header>
+      <i className="trunk-line" />
+      {!quiet && (
+        <>
+          <Past band={band} field={field} now={now} stood={stood} />
+          <i className="at-now" />
+          <p className="count">
+            {said}
+            {without > 0 && `, ${count(without)} more waiting`}
+          </p>
+          {slots.map((slot) => (
+            <Waiting key={slot.wait.exchange.id} slot={slot} field={field} stood={stood} />
+          ))}
+          {rows.map((row) => !row.fixed && <Hanging key={row.key} project={project} row={row} now={now} rail={rail(row)} field={field} depth={end + 50 - band.top - line - row.y} />)}
+        </>
+      )}
     </section>
   );
 }
 
-function Opened({ id, running }: { id: number; running: boolean }) {
-  const { data: e } = useApi<Detail>(`/api/exchanges/${id}`);
-  const now = useClock(100, running && !!e && isSending(e));
-  if (!e) return <StepBody id={id} />; // it says why
+/** What was sent up to now. It is drawn where it was in time, and the whole of it moves. */
+function Past({ band, field, now, stood }: { band: Band; field: Field; now: number; stood?: number }) {
+  const { project, slots, rows } = band;
+  const { pace } = field;
+  const base = Math.floor(now / chapter) * chapter;
+  const x = (at: number) => ((at - base) / 1000) * pace;
+  const drift = () => [{ transform: `translateX(${field.now}px)` }, { transform: `translateX(${field.now - 2 * (chapter / 1000) * pace}px)` }];
+  const ref = useRun<HTMLDivElement>(drift, 2 * chapter, base, stood, [field.now, pace]);
+  const over = useRun<HTMLDivElement>(drift, 2 * chapter, base, stood, [field.now, pace]);
+  const [near, setNear] = useState<Mark>();
+
+  // Those that have a face or a bead below are not on the line as well.
+  const elsewhere = useMemo(() => new Set(rows.flatMap((r) => [...[r.open ?? r.fixed].flatMap((q) => (q ? [q.broke.id, ...q.again.map((m) => m.id)] : [])), ...(r.fixed ? [r.fixed.exchange.id] : [])])), [rows]);
+  const marks = useMemo(() => {
+    // All in one, so that where they are many the line gets thicker and has no gaps.
+    const passed = project.marks.map((m) => (m.outcome === "passed" && !elsewhere.has(m.id) ? `M${x(m.at).toFixed(1)} 0h0` : "")).join("");
+    return (
+      <>
+        {project.marks.map((m) => m.took_ms >= slow && m.outcome !== "blocked" && !rows.some((r) => (r.open ?? r.fixed)?.again.some((a) => a.id === m.id)) && <path key={m.id} className={`thread ${m.outcome === "passed" ? "running" : tones[m.outcome]}`} d={hill(x(m.at - m.took_ms), 0, m.took_ms, pace, slots.find((s) => s.answer?.id === m.id)?.place, true)} />)}
+        <path className="dots" d={passed} />
+        <path className="dots running" d={passed} />
+        {project.marks.map((m) => m.outcome !== "passed" && !elsewhere.has(m.id) && <circle key={m.id} className={`dot ${tones[m.outcome]}`} cx={x(m.at)} r="6.5" />)}
+      </>
+    );
+  }, [project, slots, elsewhere, pace, base]);
+  const far = x(base + 2 * chapter);
+
+  const nearest = (event: PointerEvent) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const at = ((event.clientX - box.left - field.now) / pace) * 1000 + (stood ?? Date.now());
+    const y = event.clientY - box.top - above - band.line;
+    let found: Mark | undefined;
+    for (const m of project.marks) if (y > -climb(m.took_ms) - 16 && y < 16 && Math.abs(m.at - at) * pace < 13_000 && (!found || Math.abs(m.at - at) < Math.abs(found.at - at))) found = m;
+    setNear(found);
+  };
+  const step = (event: KeyboardEvent) => {
+    if (event.key === "Enter" && near) return navigate(pageOf(near));
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const order = project.marks.filter((m) => now - m.at < field.seconds * 1000).sort((a, b) => a.at - b.at);
+    const at = order.findIndex((m) => m.id === near?.id);
+    setNear(order[at < 0 ? order.length - 1 : Math.min(order.length - 1, Math.max(0, at + by))]);
+  };
+
   return (
     <>
-      <header className="page-head">
-        <div>
-          <h2>{e.why}</h2>
-          <p className="target">
-            <ResultPill exchange={e} />
-            <code>
-              {e.method} <Safe text={e.url} />
-            </code>
-          </p>
-          <p>
-            {[e.project, dateTime(e.created_at), isSending(e) && `for ${duration(Math.max(0, now - e.created_at))}`, e.env, e.agent, e.machine].filter(Boolean).join("  ·  ")}
-          </p>
+      {/* biome-ignore lint: it is a list to step through */}
+      <div className="past" tabIndex={0} role="group" aria-label={`What was sent to ${project.name}. The arrow keys choose a request, Enter opens it.`} data-near={near && ""} onPointerMove={nearest} onPointerLeave={() => setNear(undefined)} onBlur={() => setNear(undefined)} onKeyDown={step} onClick={() => near && navigate(pageOf(near))}>
+        <div ref={ref}>
+          <svg aria-hidden="true">
+            {project.waiting.map(({ exchange: e, usual_ms: usual }) => {
+              const slot = slots.find((s) => s.wait.exchange.id === e.id);
+              const late = usual ? Math.max(usual, slow) : longest;
+              return (
+                <g key={e.id}>
+                  <path className="thread running" d={hill(x(e.created_at), 0, late, pace, slot?.place, false)} />
+                  {late < longest && <path className="thread quiet" d={hill(x(e.created_at), late, longest, pace, slot?.place, false)} />}
+                </g>
+              );
+            })}
+            {marks}
+            {rows.map((r) => {
+              const q = r.open ?? r.fixed ?? r.rest![0]!;
+              const tone = r.open || r.fixed ? tones[q.broke.outcome] : toneOf(r);
+              return (
+                <g key={r.key} className={tone}>
+                  <Thread from={x(q.broke.at)} y={r.y} to={r.fixed && x(r.fixed.at)} far={far} />
+                  {(r.rest ? [] : q.again).map((m) => (
+                    <circle key={m.id} className="dot" cx={x(m.at)} cy={r.y} r="6.5" />
+                  ))}
+                </g>
+              );
+            })}
+          </svg>
+          {rows.map(
+            (r) =>
+              !r.rest && (
+                <Turn key={r.key} project={project.name} row={r} x={x} />
+              ),
+          )}
         </div>
-        <div className="actions">
-          <CopyButton text={forAgent(e)} title="Copy for agent">
-            <Icon name="copy" />
-          </CopyButton>
+      </div>
+      <div className="over" aria-hidden="true">
+        <div ref={over}>
+          {near && (
+            <p className={tones[near.outcome]} style={{ left: x(near.at), top: `calc(var(--line-at) - ${Math.round(near.took_ms >= slow ? climb(near.took_ms) : 0) + 14}px)` }}>
+              <strong>{near.why}</strong>
+              <span>
+                <code>{near.request}</code> <b>{result(near)}</b> {near.outcome !== "blocked" && duration(near.took_ms)}
+              </span>
+            </p>
+          )}
         </div>
-      </header>
-      <StepBody id={id} />
+      </div>
     </>
+  );
+}
+
+/** The past begins this far above its band, so that what climbs high is not cut. */
+const above = 60;
+
+const pageOf = (m: Mark) => (m.outcome === "passed" ? `/request/${m.id}` : `/turn/${m.id}`);
+
+/** From the line down to y and on to now, or back up where it was fixed. */
+function Thread({ from, y, to, far }: { from: number; y: number; to?: number; far: number }) {
+  const r = Math.min(24, to === undefined ? 24 : Math.max(2, (to - from) / 2));
+  const d = `M${from} 0V${y - r}Q${from} ${y} ${from + r} ${y}${to === undefined ? `H${far}` : `H${to - r}Q${to} ${y} ${to} ${y - r}V0`}`;
+  return (
+    <>
+      <path className="halo" d={d} />
+      <path className="thread" d={d} />
+    </>
+  );
+}
+
+/** The faces where a question broke and where it was fixed. */
+function Turn({ project, row: { y, open, fixed }, x }: { project: string; row: Row; x: (at: number) => number }) {
+  const { broke } = (open ?? fixed)!;
+  const { resource } = open?.last ?? fixed!.exchange;
+  const eased = fixed && relaxed(fixed.before, fixed.exchange);
+  return (
+    <>
+      <span className="on-line" style={{ left: x(broke.at) }}>
+        <Face project={project} resource={resource} outcome={broke.outcome} size={42} ringed />
+      </span>
+      {fixed && (
+        <>
+          <span className="on-line" style={{ left: x(fixed.at) }}>
+            <Face project={project} resource={resource} size={42} ringed />
+          </span>
+          <p className="mended" style={{ left: x(fixed.at) + 24, top: `calc(var(--line-at) + ${y + 12}px)` }}>
+            <Link to={`/turn/${fixed.exchange.id}`}>{fixed.exchange.why}</Link>
+            <span>
+              <b className={eased ? "blocked" : "pass"}>
+                {eased ? "check changed" : "fixed"} after {span(fixed.exchange.created_at - fixed.since)}
+              </b>
+              {!eased && <Change before={fixed.before} after={fixed.exchange} />}
+            </span>
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
+/** A request that waits: how long it has, when it usually is answered, and when argon gives up. */
+function Waiting({ slot: { wait, place, answer }, field, stood }: { slot: Slot; field: Field; stood?: number }) {
+  const { exchange: e, usual_ms: usual, limit_ms: limit } = wait;
+  const until = answer ? e.created_at + answer.took_ms : stood;
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (until !== undefined) return;
+    const timer = setInterval(() => tick((n) => n + 1), 100);
+    return () => clearInterval(timer);
+  }, [until]);
+  const waited = Math.max(0, (until ?? Date.now()) - e.created_at);
+  const late = !answer && !!usual && waited > Math.max(usual, slow);
+  const face = useRun<HTMLSpanElement>(
+    () => Array.from({ length: 61 }, (_, i) => ({ offset: (i / 60) ** 3, transform: `translateY(${-climb(longest * (i / 60) ** 3, place)}px)` })),
+    longest,
+    e.created_at,
+    until,
+    [place],
+  );
+  return (
+    <div className={`waiting ${answer ? "pass" : late ? "quiet" : "running"}`}>
+      <span className="at-now-face" ref={face}>
+        <Face project={e.project} resource={e.resource} outcome={answer ? "passed" : "sending"} size={56} ringed />
+      </span>
+      <div className="words" style={{ top: `calc(var(--line-at) - ${waitHeight * (place + 1) + 6}px)` }}>
+        <p>
+          <strong className="timer">{duration(waited)}</strong>
+          {answer ? (
+            <b>{answer.status} as expected</b>
+          ) : (
+            <code>
+              {e.method} <Safe text={target(e.url)} />
+            </code>
+          )}
+        </p>
+        <Link to={`/request/${e.id}`} className="what">
+          {e.why}
+        </Link>
+        {!!limit && <Track since={e.created_at} usual={usual} limit={limit} until={until} width={field.room} />}
+      </div>
+    </div>
+  );
+}
+
+/** The time that a request may take, as a line that it walks. */
+function Track({ since, usual, limit, until, width }: { since: number; usual?: number; limit: number; until?: number; width: number }) {
+  const walked = useRun<HTMLSpanElement>(() => [{ clipPath: "inset(-10px 100% -10px 0)" }, { clipPath: "inset(-10px 0 -10px 0)" }], limit, since, until, [limit]);
+  const walker = useRun<HTMLSpanElement>(() => [{ transform: "translateX(0)" }, { transform: `translateX(${width}px)` }], limit, since, until, [limit, width]);
+  const notch = usual ? Math.min(1, usual / limit) * width : undefined;
+  const last = `gives up at ${span(limit)}`;
+  return (
+    <span className="track">
+      <span ref={walked} style={{ "--notch": `${notch ?? width}px` } as CSSProperties} />
+      {notch !== undefined && <i style={{ left: notch }} />}
+      <span ref={walker} />
+      {notch !== undefined && <small style={notch < width * 0.4 ? { left: Math.max(0, notch - 34) } : { right: Math.min(width - notch, width) + 8 }}>usually {duration(usual!)}</small>}
+      {(notch === undefined || notch < width * 0.4) && <small style={{ right: 0 }}>{last}</small>}
+    </span>
+  );
+}
+
+/** A question that is open, in words, and its line on to the button. */
+function Hanging({ project, row, now, rail, field, depth }: { project: LiveProject; row: Row; now: number; rail: number; field: Field; depth: number }) {
+  const { open, rest } = row;
+  const ref = useSlide<HTMLDivElement>(row.y);
+  const e = (open ?? rest!.at(-1)!).last;
+  const turn = Math.min(26, rail - field.words);
+  let what: ReactNode;
+  let more: ReactNode;
+  if (open) {
+    what = <Link to={`/turn/${open.broke.id}`}>{e.why}</Link>;
+    more = (
+      <>
+        <b>
+          <Safe text={verdict(e).got} />
+        </b>{" "}
+        {open.tries > 1 ? `for ${span(now - open.since)}, tried ${count(open.tries)} times` : `${span(now - open.since)} ago, not tried again`}
+      </>
+    );
+  } else {
+    const hidden = project.opened - (mostOpen - 1);
+    what = <Link to={projectPath(project.name)}>{count(hidden)} more still open</Link>;
+    more = `the first broke ${span(now - rest![0]!.since)} ago`;
+  }
+  return (
+    <div className={`hanging ${toneOf(row)}`} ref={ref} style={{ top: `calc(var(--line-at) + ${row.y}px)` }}>
+      <span className="at-now-face">
+        <Face project={project.name} resource={e.resource} outcome={e.outcome} size={42} ringed />
+      </span>
+      <div className="words" style={{ width: rail - turn - field.words }}>
+        <p>
+          {what}
+          <i />
+        </p>
+        <p>{more}</p>
+      </div>
+      <svg className="threads" aria-hidden="true">
+        <path className="thread" d={`M${rail - turn - 1} 0Q${rail} 0 ${rail} ${turn}V${Math.max(turn, depth)}`} />
+      </svg>
+    </div>
   );
 }

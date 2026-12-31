@@ -135,7 +135,6 @@ type Filter struct {
 	Host      string
 	Text      string // in the URL, reason or a body
 	Since     time.Time
-	Within    time.Duration // still being sent, or finished no longer ago than this
 	Limit     int
 }
 
@@ -186,13 +185,6 @@ func (f Filter) where() (string, []any) {
 	}
 	if !f.Since.IsZero() {
 		add("e.created_at >= ?", f.Since.UnixMilli())
-	}
-	if f.Within != 0 {
-		// When an interrupted request ended is not known, only when it was given up at the latest.
-		since := time.Now().Add(-f.Within)
-		add(`(e.state = 'sending' OR e.created_at >= ? AND
-			CASE e.state WHEN 'interrupted' THEN e.expires_at ELSE e.created_at + COALESCE(e.duration_ms, 0) END >= ?)`,
-			since.Add(-MaxSend-time.Minute).UnixMilli(), since.UnixMilli())
 	}
 	return strings.Join(where, " AND "), args
 }

@@ -76,6 +76,7 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("GET /api/sessions", s.sessions)
 	mux.HandleFunc("POST /api/sessions/{id}/pin", s.pin)
 	mux.HandleFunc("DELETE /api/sessions/{id}", s.deleteSession)
+	mux.HandleFunc("GET /api/live", s.live)
 	mux.HandleFunc("GET /api/story", s.story)
 	mux.HandleFunc("GET /api/timeline", s.timeline)
 	mux.HandleFunc("GET /api/endpoints", s.endpoints)
@@ -288,6 +289,11 @@ func (s *server) sessions(w http.ResponseWriter, r *http.Request) {
 	reply(w, list, err)
 }
 
+func (s *server) live(w http.ResponseWriter, r *http.Request) {
+	list, err := s.Store.Live(r.URL.Query().Get("q"), time.Now())
+	reply(w, list, err)
+}
+
 // scoped rejects a request that does not say which project it is about, or of
 // which session of it.
 func scoped(w http.ResponseWriter, f store.Filter) bool {
@@ -347,7 +353,6 @@ func filter(q url.Values) store.Filter {
 	if since, err := strconv.ParseInt(q.Get("since"), 10, 64); err == nil {
 		f.Since = time.UnixMilli(since)
 	}
-	f.Within, _ = time.ParseDuration(q.Get("within"))
 	f.SessionID, _ = strconv.ParseInt(q.Get("session"), 10, 64)
 	f.From, _ = strconv.ParseInt(q.Get("from"), 10, 64)
 	f.To, _ = strconv.ParseInt(q.Get("to"), 10, 64)
