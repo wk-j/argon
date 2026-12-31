@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
+	"io"
 	"net/url"
 	"regexp"
 	"slices"
@@ -31,12 +33,30 @@ func Hidden(s string) bool { return placeholder.MatchString(s) }
 
 const minLearned = 8
 
-func plainName(s string) string {
-	return strings.NewReplacer("_", "", "-", "").Replace(strings.ToLower(s))
+// plainName writes name into buf in lower case, without _ and -. It gives up on
+// a name that does not fit. Every field of every body passes here, so it
+// allocates nothing.
+func plainName(name string, buf []byte) []byte {
+	for i := range len(name) {
+		c := name[i]
+		switch {
+		case c == '_' || c == '-':
+			continue
+		case len(buf) == cap(buf):
+			return nil
+		case 'A' <= c && c <= 'Z':
+			c += 'a' - 'A'
+		}
+		buf = append(buf, c)
+	}
+	return buf
 }
 
+const longestName = len("refreshtoken")
+
 func secretField(name string) bool {
-	switch plainName(name) {
+	var buf [longestName]byte
+	switch string(plainName(name, buf[:0])) {
 	case "accesstoken", "refreshtoken", "idtoken", "password", "clientsecret":
 		return true
 	}
@@ -45,7 +65,8 @@ func secretField(name string) bool {
 
 // SecretParam reports whether a form or query parameter carries a secret.
 func SecretParam(name string) bool {
-	switch plainName(name) {
+	var buf [longestName]byte
+	switch string(plainName(name, buf[:0])) {
 	case "token", "apikey", "secret":
 		return true
 	}
@@ -67,6 +88,14 @@ type Redactor struct {
 	names    map[string]string // value -> name
 	paths    []Path
 	replacer *strings.Replacer // nil when names changed
+	forms    []string          // what replacer looks for
+
+	// The last body, since that of a request is also in its template.
+	last struct {
+		form     bool
+		names    int // how many were known
+		in, safe []byte
+	}
 }
 
 func New(paths []string) (*Redactor, error) {
@@ -122,10 +151,16 @@ func (r *Redactor) Text(s string) string {
 			return strings.Compare(a.old, b.old)
 		})
 		var args []string
+		r.forms = r.forms[:0]
 		for _, p := range pairs {
 			args = append(args, p.old, p.new)
+			r.forms = append(r.forms, p.old)
 		}
 		r.replacer = strings.NewReplacer(args...)
+	}
+	// Most text holds no secret, and looking for each is much faster than Replace.
+	if !slices.ContainsFunc(r.forms, func(form string) bool { return strings.Contains(s, form) }) {
+		return s
 	}
 	return r.replacer.Replace(s)
 }
@@ -286,14 +321,20 @@ func (r *Redactor) Body(contentType string, body []byte) []byte {
 	if len(body) == 0 {
 		return body
 	}
+	form := strings.HasPrefix(strings.ToLower(contentType), "application/x-www-form-urlencoded")
+	if r.last.form == form && r.last.names == len(r.names) && bytes.Equal(r.last.in, body) {
+		return r.last.safe
+	}
 	text := r.Text(string(body))
-	if strings.HasPrefix(strings.ToLower(contentType), "application/x-www-form-urlencoded") {
+	if form {
 		text = r.params(text)
 	} else if start := strings.TrimLeft(text, " \t\r\n"); start != "" && (start[0] == '{' || start[0] == '[') {
 		text = r.json(text)
 	}
 	// Fields found just now may repeat elsewhere in the body.
-	return []byte(r.Text(text))
+	safe := []byte(r.Text(text))
+	r.last.form, r.last.names, r.last.in, r.last.safe = form, len(r.names), body, safe
+	return safe
 }
 
 // json replaces the values of secret fields. It edits the text in place
@@ -304,25 +345,15 @@ func (r *Redactor) json(text string) string {
 		name     string
 	}
 	var spans []span
-	dec := json.NewDecoder(strings.NewReader(text))
-	dec.UseNumber()
-	var at []string
+	dec := jsontext.NewDecoder(strings.NewReader(text), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+	var at []string // kept only when there are paths to compare it with
 	var walk func() error
-	visit := func(key string) error {
-		at = append(at, key)
-		defer func() { at = at[:len(at)-1] }()
-		secret := secretField(key) || slices.ContainsFunc(r.paths, func(p Path) bool { return p.matches(at) })
-		if !secret {
-			return walk()
-		}
-		from := int(dec.InputOffset())
-		for from < len(text) && strings.IndexByte(" \t\r\n:,", text[from]) >= 0 {
-			from++
-		}
-		var raw json.RawMessage
-		if err := dec.Decode(&raw); err != nil {
+	hide := func(key string) error {
+		raw, err := dec.ReadValue()
+		if err != nil {
 			return err
 		}
+		to := int(dec.InputOffset())
 		var s string
 		if json.Unmarshal(raw, &s) == nil {
 			if s == "" || Hidden(s) {
@@ -330,39 +361,77 @@ func (r *Redactor) json(text string) string {
 			}
 			r.Learn(key, s)
 		}
-		spans = append(spans, span{from, int(dec.InputOffset()), key})
+		spans = append(spans, span{to - len(raw), to, key})
 		return nil
 	}
-	walk = func() error {
-		tok, err := dec.Token()
-		if err != nil {
-			return err
+	inside := func(key string) error {
+		at = append(at, key)
+		defer func() { at = at[:len(at)-1] }()
+		if slices.ContainsFunc(r.paths, func(p Path) bool { return p.matches(at) }) {
+			return hide(key)
 		}
-		switch tok {
-		case json.Delim('{'):
-			for dec.More() {
-				key, err := dec.Token()
+		return walk()
+	}
+	walk = func() error {
+		switch dec.PeekKind() {
+		case '{':
+			if _, err := dec.ReadToken(); err != nil {
+				return err
+			}
+			for dec.PeekKind() != '}' {
+				name, err := dec.ReadValue() // the decoder's own copy, until it reads on
 				if err != nil {
 					return err
 				}
-				if err := visit(key.(string)); err != nil {
+				name = name[1 : len(name)-1]
+				if bytes.IndexByte(name, '\\') >= 0 {
+					if name, err = jsontext.AppendUnquote(nil, `"`+string(name)+`"`); err != nil {
+						return err
+					}
+				}
+				switch {
+				case secretField(string(name)):
+					err = hide(string(name))
+				case len(r.paths) > 0:
+					err = inside(string(name))
+				default:
+					err = walk()
+				}
+				if err != nil {
 					return err
 				}
 			}
-			_, err = dec.Token()
-		case json.Delim('['):
-			for i := 0; dec.More(); i++ {
-				if err := visit(strconv.Itoa(i)); err != nil {
+			_, err := dec.ReadToken()
+			return err
+		case '[':
+			if _, err := dec.ReadToken(); err != nil {
+				return err
+			}
+			for i := 0; dec.PeekKind() != ']'; i++ {
+				var err error
+				if len(r.paths) > 0 {
+					err = inside(strconv.Itoa(i))
+				} else {
+					err = walk()
+				}
+				if err != nil {
 					return err
 				}
 			}
-			_, err = dec.Token()
+			_, err := dec.ReadToken()
+			return err
 		}
-		return err
+		return dec.SkipValue()
 	}
 	var err error
-	for err == nil && dec.More() { // newline-delimited JSON has several values
+	for err == nil { // newline-delimited JSON has several values
 		err = walk()
+	}
+	if err == io.EOF {
+		err = nil
+	}
+	if len(spans) == 0 && err == nil {
+		return text
 	}
 	var out strings.Builder
 	last := 0

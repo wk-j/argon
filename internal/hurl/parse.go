@@ -21,7 +21,6 @@ var (
 	sectionLine  = regexp.MustCompile(`^\[([A-Z][A-Za-z]+)\]`)
 	scalarBody   = regexp.MustCompile(`^(true|false|null|-?[0-9][0-9.eE+-]*)[ \t]*(\n|$)`)
 	placeholderK = regexp.MustCompile(`^\{\{[^{}\n]*\}\}[^\n:]*:`)
-	number       = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?`)
 	varName      = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
 )
 
@@ -482,6 +481,40 @@ func (p *parser) variableValue() Value {
 	return Value{Str: s}
 }
 
+// number is the number that s starts with, or "". A large body holds many, and
+// a regexp would take longer than all the rest.
+func number(s string) string {
+	digits := func(i int) int {
+		for i < len(s) && '0' <= s[i] && s[i] <= '9' {
+			i++
+		}
+		return i
+	}
+	start := 0
+	if strings.HasPrefix(s, "-") {
+		start = 1
+	}
+	end := digits(start)
+	if end == start {
+		return ""
+	}
+	if end < len(s) && s[end] == '.' {
+		if to := digits(end + 1); to > end+1 {
+			end = to
+		}
+	}
+	if end < len(s) && (s[end] == 'e' || s[end] == 'E') {
+		from := end + 1
+		if from < len(s) && (s[from] == '+' || s[from] == '-') {
+			from++
+		}
+		if to := digits(from); to > from {
+			end = to
+		}
+	}
+	return s[:end]
+}
+
 func literal(s string) (Value, bool) {
 	switch s {
 	case "true", "false":
@@ -489,7 +522,7 @@ func literal(s string) (Value, bool) {
 	case "null":
 		return Value{kind: kLiteral}, true
 	}
-	if s != "" && number.FindString(s) == s {
+	if s != "" && number(s) == s {
 		return Value{kind: kLiteral, Any: json.Number(s)}, true
 	}
 	return Value{}, false
@@ -523,7 +556,7 @@ func (p *parser) body() *Body {
 	}
 	start := p.pos
 	p.json()
-	return &Body{Lang: "json", Text: p.src[start:p.pos]}
+	return &Body{Lang: "json", Text: p.src[start:p.pos], checked: true}
 }
 
 // xml reads one XML document. It is sent as written.
@@ -667,14 +700,18 @@ func (p *parser) json() {
 		if !p.take(`"`) {
 			p.fail("JSON body: expected a string")
 		}
-		for !p.take(`"`) {
-			if p.eof() || p.at("\n") {
+		for {
+			if p.eof() || p.src[p.pos] == '\n' {
 				p.fail("JSON body: string without a closing quote")
 			}
-			if p.at(`\`) {
+			c := p.src[p.pos]
+			p.pos++
+			if c == '"' {
+				return
+			}
+			if c == '\\' {
 				p.pos++
 			}
-			p.pos++
 		}
 	}
 	ws()
@@ -700,7 +737,7 @@ func (p *parser) json() {
 		str()
 	case p.take("true"), p.take("false"), p.take("null"):
 	default:
-		n := number.FindString(p.rest())
+		n := number(p.rest())
 		if n == "" {
 			p.fail("JSON body: expected a value")
 		}
@@ -900,7 +937,7 @@ func (p *parser) value() Value {
 	case p.at("{{"):
 		return Value{kind: kExpr, Expr: p.placeholder()}
 	}
-	token := number.FindString(p.rest())
+	token := number(p.rest())
 	if token == "" {
 		token = p.word()
 		p.pos -= len(token)

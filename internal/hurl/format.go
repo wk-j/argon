@@ -155,13 +155,8 @@ func (b *Body) format() (string, error) {
 	if b.Raw && strings.Contains(b.Text, "{{") || !utf8.ValidString(b.Text) {
 		return encoded([]byte(b.Text)), nil
 	}
-	if b.Lang == "json" {
-		p := &parser{src: b.Text}
-		var err error
-		func() { defer p.recover(&err); p.json() }()
-		if err == nil && strings.TrimSpace(p.rest()) == "" {
-			return strings.TrimSpace(b.Text), nil
-		}
+	if b.Lang == "json" && (b.checked || isJSON(b.Text)) {
+		return strings.TrimSpace(b.Text), nil
 	}
 	if b.Lang == "graphql" && !strings.Contains(b.Text, "```") {
 		return "```graphql\n" + strings.TrimSuffix(b.Text, "\n") + "\n```", nil

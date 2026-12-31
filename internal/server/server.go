@@ -3,11 +3,13 @@
 package server
 
 import (
+	"compress/gzip"
 	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -187,7 +189,17 @@ func (s *server) download(w http.ResponseWriter, r *http.Request) {
 
 // record reads one JSON document sent by the CLI.
 func record(w http.ResponseWriter, r *http.Request, v any) bool {
-	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRecord)).Decode(v)
+	body := http.MaxBytesReader(w, r.Body, maxRecord)
+	var err error
+	if r.Header.Get("Content-Encoding") == "gzip" {
+		var unpacked io.ReadCloser
+		if unpacked, err = gzip.NewReader(body); err == nil {
+			body = http.MaxBytesReader(w, unpacked, maxRecord) // what was small may become large
+		}
+	}
+	if err == nil {
+		err = json.NewDecoder(body).Decode(v)
+	}
 	var large *http.MaxBytesError
 	switch {
 	case errors.As(err, &large):
@@ -233,6 +245,7 @@ func (s *server) finish(w http.ResponseWriter, r *http.Request) {
 		reply(w, nil, err)
 		return
 	}
+	ex.Hurl = "" // as large as the body that was sent, and argon only just made it
 	reply(w, ex, nil)
 }
 

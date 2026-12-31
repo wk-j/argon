@@ -70,6 +70,16 @@ type Body struct {
 	Text string
 	Raw  bool // do not expand placeholders
 	Data []byte
+
+	checked bool // Text has been read, and is JSON
+}
+
+// WithText is b with another text, such as a redacted one.
+func (b *Body) WithText(text string) *Body {
+	c := *b
+	c.checked = b.checked && text == b.Text
+	c.Text = text
+	return &c
 }
 
 type Response struct {
@@ -135,12 +145,16 @@ type Expr struct {
 // TextBody makes a body of text, recognising JSON. raw text is sent as is;
 // otherwise its placeholders are expanded.
 func TextBody(text string, raw bool) *Body {
-	b := &Body{Text: text, Raw: raw}
+	if isJSON(text) {
+		return &Body{Lang: "json", Text: text, Raw: raw, checked: true}
+	}
+	return &Body{Text: text, Raw: raw}
+}
+
+// isJSON allows {{placeholders}} for values.
+func isJSON(text string) bool {
 	p := &parser{src: text}
 	var err error
 	func() { defer p.recover(&err); p.json() }()
-	if err == nil && strings.TrimSpace(p.rest()) == "" {
-		b.Lang = "json"
-	}
-	return b
+	return err == nil && strings.TrimSpace(p.rest()) == ""
 }

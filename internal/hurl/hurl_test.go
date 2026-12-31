@@ -78,6 +78,24 @@ func TestFormatParsesBack(t *testing.T) {
 	}
 }
 
+func TestTextThatIsNotJSON(t *testing.T) {
+	for _, text := range []string{`{"a":"b\`, `{"a":"b`, `{"a":`, `[1,`, `-`, `{"a":1} x`, `1e`, ``} {
+		if b := TextBody(text, false); b.Lang != "" || b.Text != text {
+			t.Errorf("%q: %+v", text, b)
+		}
+	}
+	for _, text := range []string{`-1.5e+10`, `[0, 1.25, 3E7]`, ` {"a\"\\": [true, null, {{x}}]} `} {
+		if b := TextBody(text, false); b.Lang != "json" {
+			t.Errorf("%q: %+v", text, b)
+		}
+	}
+	// What was read as JSON may not be any more with another text.
+	e := &Entry{Method: "POST", URL: "http://x", Body: TextBody(`{"a":1}`, false).WithText(`{"a":`)}
+	if text, err := e.Format(); err != nil || !strings.Contains(text, "`{\"a\":`") {
+		t.Errorf("%v\n%s", err, text)
+	}
+}
+
 func TestErrorsNameTheLine(t *testing.T) {
 	for src, want := range map[string]string{
 		"GET http://x\nHTTP 200\n[Asserts]\nstatus = 200\n":                  "line 4: expected a predicate",

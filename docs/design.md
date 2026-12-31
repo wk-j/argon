@@ -56,7 +56,7 @@ its own machine instead, and `argon serve` shows that one. The runner does not k
 
 1. Read `argon.toml`, resolve `{{names}}`, and build the final request.
 2. Record the exchange, redacted, before sending it. If that fails, for example because the server cannot be reached,
-   nothing is sent.
+   nothing is sent. argon already connects to the API meanwhile, but writes nothing to the connection.
 3. If the host does not belong to the environment, mark it `blocked` and stop.
 4. Send, and read the response.
 5. Run captures and checks on the real response, redact it, and record the result. When a server does not take it after
@@ -70,6 +70,21 @@ was on the same machine as the database. A late result still counts.
 `--location` follows redirects; without it a redirect is just a response, as in Hurl and curl. argon follows them
 itself: each hop is an exchange of its own, linked to the one before, and passes the host rule again.
 Credentials are dropped when the origin changes.
+
+### Speed
+
+An agent waits for every `argon send`, so it should take little longer than the API itself. `make bench` measures whole
+argon processes for every type of request: with the history on this machine, on a server next to it, and on a server as
+far away as one on a tailnet.
+
+- On a tailnet nearly all of the time is the network: about 40 ms to connect to the argon server, and 10 ms for each
+  request to it. A send takes two, to begin and to finish; what it prints it knows already.
+- Connecting to the API and recording the request happen at the same time. The time that the connection then waits
+  counts neither as the API's nor for `--timeout`. One that waited for more than a second is made anew, since the API may
+  have closed it.
+- Records of 12 KB and more are packed with gzip, unless the server is on this machine. An older server answers that it
+  cannot read them, and gets them again as they are.
+- Bodies are searched for secrets by the token, without allocating, and only once.
 
 ## Hurl
 
@@ -326,3 +341,4 @@ rules makes that firmer; argon cannot enforce it.
 | Refuse to send when the server is down | Record locally, send later | One order of events and one set of IDs; the user can choose `argon connect local` |
 | SQLite outside the repository | Files in each project | Search, parallel writers, live reading; cannot be committed by accident |
 | Go without cgo | Rust | One image builds the program for every platform |
+| Connect to the argon server for each command | A process in the background that keeps the connection | It saves 45 ms when requests follow each other at once, but only 17 ms after a pause of a second, as agents make |

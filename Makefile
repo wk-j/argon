@@ -8,7 +8,7 @@ WEB := $(shell find web/src web/public web/index.html web/*.json web/vite.config
 # Provenance records would only slow the export of an image that stays here.
 export BUILDX_NO_DEFAULT_ATTESTATIONS := 1
 
-.PHONY: help build web cli test clean image base deploy login status logs restart stop
+.PHONY: help build web cli test bench clean image base deploy login status logs restart stop
 
 help: ## Show this help
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  %-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -32,6 +32,10 @@ test: web/node_modules ## Check and test everything
 	cd web && npm run typecheck
 	go vet ./...
 	go test ./...
+
+# make bench BASE=/path/to/an/older/argon compares with it.
+bench: ## Measure argon send for every type of request (3 minutes)
+	ARGON_BENCH_BASE=$(BASE) go test ./cmd/argon -run '^$$' -bench Send -benchtime 20x -timeout 30m
 
 clean: ## Remove what the targets above built
 	rm -rf argon dist

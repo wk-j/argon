@@ -13,6 +13,7 @@ import (
 	"maps"
 	"mime/multipart"
 	"net/http"
+	"net/http/httptrace"
 	"net/textproto"
 	"net/url"
 	"os"
@@ -30,8 +31,9 @@ import (
 
 const (
 	DefaultTimeout = 30 * time.Second
-	redactMargin   = 64 << 10 // read past the limit, so a secret on the edge is still recognised
-	maxShown       = 1000     // characters of a checked value to keep
+	redactMargin   = 64 << 10    // read past the limit, so a secret on the edge is still recognised
+	maxShown       = 1000        // characters of a checked value to keep
+	longestWait    = time.Second // for a connection to be used, before the API may have closed it
 )
 
 type Runner struct {
@@ -213,14 +215,27 @@ func (r *Runner) once(ctx context.Context, e *hurl.Entry) (*store.Exchange, erro
 		if hop == 0 {
 			record.Hurl = r.template(e, why)
 		}
-		id, err := r.History.Begin(record)
-		if err != nil {
-			return nil, fmt.Errorf("could not record the request, so it was not sent: %w", err)
-		}
 		if record.Blocked != "" {
+			id, err := r.History.Begin(record)
+			if err != nil {
+				return nil, fmt.Errorf("could not record the request, which is blocked: %w", err)
+			}
 			return r.History.Exchange(id)
 		}
-		res := r.send(ctx, &sent, timeout, e.Options.Insecure)
+		// It connects while it is being recorded: with the history on a server, both
+		// take several round trips.
+		sendCtx, drop := context.WithCancel(ctx)
+		defer drop()
+		recorded, results := make(chan struct{}), make(chan *result, 1)
+		go func() { results <- r.send(sendCtx, &sent, timeout, e.Options.Insecure, recorded) }()
+		id, err := r.History.Begin(record)
+		if err != nil {
+			drop()
+			<-results
+			return nil, fmt.Errorf("could not record the request, so it was not sent: %w", err)
+		}
+		close(recorded)
+		res := <-results
 		var next *message
 		if res.state == "done" && e.Options.Location {
 			if next, err = redirect(msg, res, r.red); err != nil {
@@ -426,13 +441,12 @@ func (r *Runner) template(e *hurl.Entry, why string) string {
 		if b == nil {
 			return nil
 		}
-		c := *b
 		if b.Data != nil {
+			c := *b
 			c.Data = r.red.Body("", b.Data)
-		} else {
-			c.Text = string(r.red.Body("", []byte(b.Text)))
+			return &c
 		}
-		return &c
+		return b.WithText(string(r.red.Body("", []byte(b.Text))))
 	}
 	t.Body = body(e.Body)
 	t.Options.Variables = nil
@@ -475,24 +489,49 @@ type result struct {
 	duration time.Duration
 }
 
-func (r *Runner) send(ctx context.Context, m *message, timeout time.Duration, insecure bool) *result {
+// send connects at once, but sends nothing before recorded is closed, and
+// nothing at all when ctx ends before that. The time it waits does not count.
+func (r *Runner) send(ctx context.Context, m *message, timeout time.Duration, insecure bool, recorded <-chan struct{}) *result {
 	transport := r.secure
 	if insecure {
 		transport = r.insecure
 	}
 	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	sendCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	sendCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 	res := &result{state: "done", url: m.url.String()}
 	start := time.Now()
+	var waited time.Duration
+	took := func() time.Duration { return time.Since(start) - waited }
+	clock := time.AfterFunc(timeout, func() { cancel(context.DeadlineExceeded) })
+	defer clock.Stop()
+	stale := false
+	// The transport calls GotConn after connecting and before it writes the
+	// request, and waits for it to return.
+	sendCtx = httptrace.WithClientTrace(sendCtx, &httptrace.ClientTrace{GotConn: func(got httptrace.GotConnInfo) {
+		since := time.Now()
+		clock.Stop()
+		select {
+		case <-recorded:
+		case <-sendCtx.Done():
+		}
+		wait := time.Since(since)
+		waited += wait
+		stale = wait > longestWait
+		if stale || sendCtx.Err() != nil {
+			got.Conn.Close() // so that nothing can be written
+			return
+		}
+		clock.Reset(timeout - took())
+	}})
 	fail := func(err error) *result {
-		res.duration = time.Since(start)
+		res.duration = took()
 		res.state = "failed"
 		var wrapped *url.Error
 		switch {
 		case ctx.Err() != nil:
 			res.state, res.err = "interrupted", "argon was stopped before the response arrived"
-		case errors.Is(err, context.DeadlineExceeded):
+		case errors.Is(err, context.DeadlineExceeded), context.Cause(sendCtx) == context.DeadlineExceeded:
 			res.err = fmt.Sprintf("no complete response within %s", timeout)
 		case errors.As(err, &wrapped):
 			res.err = wrapped.Err.Error()
@@ -514,6 +553,9 @@ func (r *Runner) send(ctx context.Context, m *message, timeout time.Duration, in
 		req.Header.Add(h[0], h[1])
 	}
 	resp, err := client.Do(req)
+	if err != nil && stale && ctx.Err() == nil {
+		return r.send(ctx, m, timeout, insecure, recorded) // on a new connection
+	}
 	if err != nil {
 		return fail(err)
 	}
@@ -542,7 +584,7 @@ func (r *Runner) send(ctx context.Context, m *message, timeout time.Duration, in
 	if err != nil {
 		return fail(err)
 	}
-	res.duration = time.Since(start)
+	res.duration = took()
 	return res
 }
 
@@ -617,6 +659,7 @@ func (r *Runner) finish(id int64, res *result, e *hurl.Entry, final bool) (*stor
 		check store.Check
 		again func(*hurl.Received) string // the same value, read from the redacted response
 	}
+	var againChecks []hurl.Check
 	var checks []pending
 	if want := e.Response; want != nil && final && res.state == "done" {
 		var keep []capture
@@ -648,7 +691,12 @@ func (r *Runner) finish(id int64, res *result, e *hurl.Entry, final bool) (*stor
 		for i, c := range want.Checks(raw, r.lookup) {
 			checks = append(checks, pending{
 				check: store.Check{Kind: "assert", Expression: c.Text, Expected: c.Expected, Actual: c.Actual, Passed: c.Passed},
-				again: func(safe *hurl.Received) string { return want.Checks(safe, r.lookup)[i].Actual },
+				again: func(safe *hurl.Received) string {
+					if againChecks == nil {
+						againChecks = want.Checks(safe, r.lookup)
+					}
+					return againChecks[i].Actual
+				},
 			})
 		}
 	}
@@ -663,6 +711,9 @@ func (r *Runner) finish(id int64, res *result, e *hurl.Entry, final bool) (*stor
 	out.Body = r.clip(r.red.Body(contentType, res.body))
 	out.Headers = r.red.Headers(res.headers)
 	safe := hurl.Received{Version: raw.Version, Status: raw.Status, URL: r.red.URL(raw.URL), Headers: out.Headers, Body: out.Body, Duration: raw.Duration}
+	if safe.URL == raw.URL && slices.Equal(safe.Headers, raw.Headers) && bytes.Equal(safe.Body, raw.Body) {
+		safe = *raw // which has been parsed already
+	}
 	for _, p := range checks {
 		c := p.check
 		c.Expression, c.Expected, c.Actual = r.red.Text(c.Expression), r.red.Text(c.Expected), r.red.Text(c.Actual)
@@ -680,7 +731,11 @@ func (r *Runner) finish(id int64, res *result, e *hurl.Entry, final bool) (*stor
 	if out.Error == "" && res.size > int64(r.Settings.MaxBody()) {
 		out.Error = fmt.Sprintf("the body is larger than %d MB; only the start was kept", r.Settings.MaxBodyMB)
 	}
-	return r.History.Finish(id, out)
+	ex, err := r.History.Finish(id, out)
+	if err == nil {
+		ex.ResponseBody = out.Body
+	}
+	return ex, err
 }
 
 func shorten(s string) string {

@@ -49,6 +49,10 @@ type Exchange struct {
 	CreatedAt       int64   `json:"created_at"`
 	DurationMS      int64   `json:"duration_ms"`
 	Checks          []Check `json:"checks"`
+
+	// ResponseBody is there only when the response has just been recorded, which
+	// saves asking for it again.
+	ResponseBody []byte `json:"-"`
 }
 
 const columns = `e.id, e.session_id, s.project, s.title, s.machine, s.agent, COALESCE(e.redirect_from, 0), COALESCE(e.replay_of, 0),

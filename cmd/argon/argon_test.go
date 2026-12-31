@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -38,7 +40,8 @@ func TestMain(m *testing.M) {
 }
 
 type project struct {
-	t         *testing.T
+	t         testing.TB
+	bin       string // the argon to run
 	dir, home string
 	data      string // where the database is
 	env       []string
@@ -58,7 +61,7 @@ func inBothModes(t *testing.T, test func(t *testing.T, setUp func(*project) *pro
 
 // tailnet runs an argon server behind a stand-in for Tailscale Serve, which
 // names the caller itself. change may wrap the server.
-func tailnet(t *testing.T, cli fs.FS, change func(http.Handler) http.Handler) (*httptest.Server, string) {
+func tailnet(t testing.TB, cli fs.FS, change func(http.Handler) http.Handler) (*httptest.Server, string) {
 	t.Helper()
 	dir := t.TempDir()
 	db, err := store.Open(dir)
@@ -81,8 +84,8 @@ func tailnet(t *testing.T, cli fs.FS, change func(http.Handler) http.Handler) (*
 	return front, dir
 }
 
-func newProject(t *testing.T, toml string) *project {
-	p := &project{t: t, dir: t.TempDir(), home: t.TempDir()}
+func newProject(t testing.TB, toml string) *project {
+	p := &project{t: t, bin: os.Args[0], dir: t.TempDir(), home: t.TempDir()}
 	p.data = p.home
 	p.write("argon.toml", toml)
 	return p
@@ -103,7 +106,7 @@ func (p *project) write(name, text string) {
 }
 
 func (p *project) command(args ...string) *exec.Cmd {
-	cmd := exec.Command(os.Args[0], args...)
+	cmd := exec.Command(p.bin, args...)
 	cmd.Dir = p.dir
 	cmd.Env = append([]string{"ARGON_TEST_MAIN=1", "ARGON_HOME=" + p.home, "HOME=" + p.home, "ARGON_SESSION=test", "ARGON_MACHINE=laptop", "PATH=" + os.Getenv("PATH")}, p.env...)
 	return cmd
@@ -538,6 +541,82 @@ func TestAnUnreachableServerSendsNothing(t *testing.T) {
 	out := p.argon(2, "send", "DELETE", s.URL, "--why", "x")
 	if hits.Load() != 0 || !strings.Contains(out, "it was not sent") || !strings.Contains(out, "argon connect local") {
 		t.Errorf("%d sent: %s", hits.Load(), out)
+	}
+}
+
+// argon connects to the API while the request is being recorded.
+func TestNothingIsSentBeforeItIsRecorded(t *testing.T) {
+	for _, kind := range []string{"http", "https", "http2"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			var recorded, refuse atomic.Bool
+			var connections, hits, early, calls atomic.Int32
+			api := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				hits.Add(1)
+				if !recorded.Load() {
+					early.Add(1)
+				}
+				fmt.Fprint(w, r.Proto)
+			}))
+			api.Config.ReadHeaderTimeout = 900 * time.Millisecond // of a connection that is not used
+			api.Config.ErrorLog = log.New(io.Discard, "", 0)
+			api.Config.ConnState = func(_ net.Conn, s http.ConnState) {
+				if s == http.StateNew {
+					connections.Add(1)
+				}
+			}
+			api.EnableHTTP2 = kind == "http2"
+			if kind == "http" {
+				api.Start()
+			} else {
+				api.StartTLS()
+			}
+			t.Cleanup(api.Close)
+			var slow atomic.Int64
+			history, _ := tailnet(t, nil, func(h http.Handler) http.Handler {
+				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					calls.Add(1)
+					if r.URL.Path == "/api/exchanges" {
+						time.Sleep(time.Duration(slow.Load()))
+						if refuse.Load() {
+							http.Error(w, "disk full", 500)
+							return
+						}
+						recorded.Store(true)
+					}
+					h.ServeHTTP(w, r)
+				})
+			})
+			p := newProject(t, "project = \"shop\"\n[env.dev]\nhosts = [\""+api.Listener.Addr().String()+"\"]\n")
+			p.env = append(p.env, "ARGON_SERVER="+history.URL)
+			send := []string{"send", "POST", api.URL, "--why", "x", "--insecure", "--json", "--body", "{}"}
+
+			slow.Store(int64(300 * time.Millisecond))
+			refuse.Store(true)
+			if out := p.argon(2, send...); hits.Load() != 0 || connections.Load() != 1 || !strings.Contains(out, "it was not sent") {
+				t.Errorf("%d sent on %d connections: %s", hits.Load(), connections.Load(), out)
+			}
+
+			// The wait is neither argon's to blame on the API nor part of the timeout.
+			refuse.Store(false)
+			calls.Store(0)
+			var v view
+			if err := json.Unmarshal([]byte(p.argon(0, append(send, "--timeout", "250ms")...)), &v); err != nil {
+				t.Fatal(err)
+			}
+			if hits.Load() != 1 || early.Load() != 0 || v.DurationMS >= 250 || !strings.HasPrefix(v.Body, "HTTP/") || (kind == "http2") != (v.Body == "HTTP/2.0") {
+				t.Errorf("%d sent, %d too early, %d ms, %q", hits.Load(), early.Load(), v.DurationMS, v.Body)
+			}
+			if calls.Load() != 2 {
+				t.Errorf("%d requests to the argon server; to begin and to finish are enough", calls.Load())
+			}
+
+			// By then the API has closed the connection.
+			slow.Store(int64(1200 * time.Millisecond))
+			if out := p.argon(0, send...); hits.Load() != 2 {
+				t.Errorf("%d sent: %s", hits.Load(), out)
+			}
+		})
 	}
 }
 

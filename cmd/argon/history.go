@@ -47,9 +47,12 @@ type view struct {
 }
 
 func (a *app) view(ex *store.Exchange) (*view, error) {
-	data, err := a.history.Body(ex.ResponseHash)
-	if err != nil {
-		return nil, err
+	data := ex.ResponseBody
+	if data == nil {
+		var err error
+		if data, err = a.history.Body(ex.ResponseHash); err != nil {
+			return nil, err
+		}
 	}
 	v := &view{
 		ID: ex.ID, Outcome: ex.Outcome, State: ex.State, Project: ex.Project, Session: ex.Session, Machine: ex.Machine, Env: ex.Env, Why: ex.Why, Method: ex.Method, URL: ex.URL,

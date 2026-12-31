@@ -4,6 +4,7 @@ package remote
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,13 +42,37 @@ type statusError struct {
 
 func (e *statusError) Error() string { return e.message }
 
+// leastPacked is about what a new connection carries before it has to wait for
+// an answer. Packing less than that saves no time.
+const leastPacked = 12 << 10
+
 func (c *Client) do(method, path string, in any) ([]byte, error) {
-	var body io.Reader
-	if in != nil {
-		data, err := json.Marshal(in)
-		if err != nil {
-			return nil, err
+	if in == nil {
+		return c.send(method, path, nil, false)
+	}
+	data, err := json.Marshal(in)
+	if err != nil {
+		return nil, err
+	}
+	// A server on this machine is reached faster than data can be packed.
+	if len(data) >= leastPacked && strings.HasPrefix(c.url, "https:") {
+		var packed bytes.Buffer
+		w, _ := gzip.NewWriterLevel(&packed, gzip.BestSpeed)
+		w.Write(data)
+		w.Close()
+		out, err := c.send(method, path, packed.Bytes(), true)
+		var answer *statusError
+		if !errors.As(err, &answer) || answer.code != http.StatusBadRequest {
+			return out, err
 		}
+		// An older server, which cannot read it and has recorded nothing.
+	}
+	return c.send(method, path, data, false)
+}
+
+func (c *Client) send(method, path string, data []byte, packed bool) ([]byte, error) {
+	var body io.Reader
+	if data != nil {
 		body = bytes.NewReader(data)
 	}
 	req, err := http.NewRequest(method, c.url+path, body)
@@ -55,6 +80,9 @@ func (c *Client) do(method, path string, in any) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", c.userAgent)
+	if packed {
+		req.Header.Set("Content-Encoding", "gzip")
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
 		var wrapped *url.Error
@@ -64,8 +92,7 @@ func (c *Client) do(method, path string, in any) ([]byte, error) {
 		return nil, fmt.Errorf("the argon server %s %w: %w", c.url, ErrUnreachable, err)
 	}
 	defer resp.Body.Close()
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
+	if data, err = io.ReadAll(resp.Body); err != nil {
 		return nil, fmt.Errorf("the argon server %s %w: %w", c.url, ErrUnreachable, err)
 	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {

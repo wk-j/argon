@@ -11,6 +11,8 @@ func TestBodyKeepsEverythingElseAsSent(t *testing.T) {
 		{"order, spacing and numbers", "", "{ \"b\":1.50,\n\t\"a\" : 12345678901234567890, \"password\":\"x\" }", "{ \"b\":1.50,\n\t\"a\" : 12345678901234567890, \"password\":\"[REDACTED:password]\" }"},
 		{"configured paths", "", `{"user":{"national_id":123},"items":[{"pin":1},{"pin":"2"}],"pin":3}`, `{"user":{"national_id":"[REDACTED:national_id]"},"items":[{"pin":"[REDACTED:pin]"},{"pin":"[REDACTED:pin]"}],"pin":3}`},
 		{"other spellings", "", `{"accessToken":"a","client-secret":{"x":1},"id_token":null}`, `{"accessToken":"[REDACTED:accessToken]","client-secret":"[REDACTED:client-secret]","id_token":null}`},
+		{"names with escapes", "", `{"pass\u0077ord":"abc","us\"er":"x"}`, `{"pass\u0077ord":"[REDACTED:password]","us\"er":"x"}`},
+		{"names twice, and bytes that are no text", "", "{\"password\":\"a\",\"n\":\"\xff\",\"password\":\"b\"}", "{\"password\":\"[REDACTED:password]\",\"n\":\"\xff\",\"password\":\"[REDACTED:password]\"}"},
 		{"cut off", "", `{"a":[1,{"password":"abc","refresh_token":"d`, `{"a":[1,{"password":"[REDACTED:password]","refresh_token":"d`},
 		{"not quite JSON", "", `{"n": {{N}}, "password": "abc"}`, `{"n": {{N}}, "password": "[REDACTED:password]"}`},
 		{"template", "", `{"password": "{{PW}}"}`, `{"password": "{{PW}}"}`},
