@@ -99,37 +99,6 @@
   --color-text-secondary: light-dark(#383838, #cfcfcf);
 }
 
-/* The live page has colours of its own in every theme but Contrast, and is one surface, without a sheet. */
-:root { --field: var(--color-bg-well); }
-:root:not([data-theme="contrast"]):has(.layout[data-page="live"]) {
-  --field: light-dark(#f8f9ff, #0e1228);
-  --color-bg-canvas: light-dark(#eaedf9, #0a0d1c);
-  --color-bg-neutral: light-dark(#d9def2, #2a3157);
-  --color-bg-surface: light-dark(#ffffff, #141933);
-  --color-bg-surface-low: light-dark(#eaedf9, #0a0d1c);
-  --color-bg-well: light-dark(#ffffff, #141933);
-  --color-border-default: light-dark(#cdd3ea, #2a3157);
-  --color-shadow-lift: light-dark(rgba(24,30,72,.18), rgba(0,0,0,.5));
-  --color-status-blocked-bg: light-dark(#f7efc4, #332f10);
-  --color-status-blocked-line: light-dark(#7a6500, #ffe14d);
-  --color-status-blocked-text: light-dark(#675500, #ffe14d);
-  --color-status-fail-bg: light-dark(#fde4e9, #3d1526);
-  --color-status-fail-line: light-dark(#c4173a, #ff5d7a);
-  --color-status-fail-text: light-dark(#b01232, #ff6f89);
-  --color-status-pass-bg: light-dark(#dcf4ee, #0d2e33);
-  --color-status-pass-line: light-dark(#0a7a66, #38e1c4);
-  --color-status-pass-text: light-dark(#086655, #38e1c4);
-  --color-status-quiet-bg: light-dark(#fcebd3, #38260f);
-  --color-status-quiet-line: light-dark(#9a5500, #ffb03b);
-  --color-status-quiet-text: light-dark(#814700, #ffb03b);
-  --color-status-running-bg: light-dark(#e6e1ff, #2a2560);
-  --color-status-running-line: light-dark(#5a3fe0, #8b7bff);
-  --color-status-running-text: light-dark(#4b32c8, #b9afff);
-  --color-text-primary: light-dark(#12152b, #f2f4ff);
-  --color-text-secondary: light-dark(#50587c, #a3abd0);
-}
-.top:has(+ [data-page="live"])::before, [data-page="live"] > .content { box-shadow: none; }
-
 /* Light or dark: as the system says, unless chosen. */
 :root { color-scheme: light dark; }
 :root[data-mode="light"] { color-scheme: light; }

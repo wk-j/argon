@@ -197,8 +197,7 @@ address and the scroll position change together with the page.
 There are five themes, each for light and dark: Paper, Slate, Moss, Plum and Contrast. The button beside the search
 chooses one, and light, dark or what the system says. The choice stays in the browser. A theme is a block of colours in
 `web/src/themes.css` and its name in `web/src/look.tsx`; it changes no layout. What passed, failed or got no response
-keeps its colour in all of them. Text needs a contrast of 4.5:1 on every surface, and 7:1 in Contrast. Live is one dark
-or light surface with colours of its own, whatever the theme; only Contrast applies there too.
+keeps its colour in all of them. Text needs a contrast of 4.5:1 on every surface, and 7:1 in Contrast.
 
 The page can pin and delete sessions; it changes nothing else. Bodies are always shown as text, never HTML, under a
 strict content security policy. The server polls `PRAGMA data_version`, which also sees what other processes write,
@@ -206,7 +205,8 @@ and tells the page to reload.
 
 The designs are in [ui/](ui/): D is the session page, A the request page and C the compare page. B was the first session
 page, which listed every request in order and did not hold up with thousands. A to C show an approval bar, which was
-dropped. S is the live page.
+dropped. The live page has the chart of S, in the style of the other pages: a page with colours and sizes of its own
+looked like another application.
 
 ## Who may use a server
 

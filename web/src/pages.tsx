@@ -94,7 +94,7 @@ const sample = `argon send GET http://localhost:8080/health \\
 /** How to get the CLI from this server and give it to agents. */
 export function InstallPage({ info, first }: { info?: Info; first?: boolean }) {
   return (
-    <section>
+    <section className="install">
       <Notice title={first ? "No requests yet" : "Install the argon CLI"}>
         <p>{first ? "Requests appear here as your coding agents send them." : "Coding agents send requests with it, and they appear here."}</p>
         {info?.install && (

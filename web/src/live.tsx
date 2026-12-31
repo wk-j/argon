@@ -1,9 +1,9 @@
 import { type KeyboardEvent, type MouseEvent, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Detail, Exchange } from "./api";
-import { ago, dateTime, duration, plural, result, target, time, tones } from "./format";
+import { ago, dateTime, duration, forAgent, plural, result, target, time, tones } from "./format";
 import { type Connection, useApi } from "./hooks";
 import { StepBody } from "./pages";
-import { Notice, Safe } from "./ui";
+import { CopyButton, Icon, Mark, Notice, ResultPill, Safe } from "./ui";
 
 /** How much time the field shows. */
 const span = 60_000;
@@ -12,6 +12,8 @@ const slow = 1000;
 /** The field starts here; what is quicker lies on the line. */
 const floor = 10;
 const atMost = 500;
+/** Up to this width the field has no room for names beside its marks. */
+const narrow = 460;
 
 const steps = [
   [10, "10 ms"],
@@ -62,18 +64,18 @@ interface List {
 interface Look {
   key: string;
   latest: Exchange;
-  times: number;
+  ids: number[];
 }
 
 /** What is unusual: being sent, longest first; then what went wrong; then what was slow. */
 function worthALook(recent: Exchange[], troubles: Exchange[]): Look[] {
-  const one = (e: Exchange): Look => ({ key: String(e.id), latest: e, times: 1 });
+  const one = (e: Exchange): Look => ({ key: String(e.id), latest: e, ids: [e.id] });
   const groups = new Map<string, Look>();
   for (const e of troubles) {
     const key = JSON.stringify([e.project, e.method, e.url, e.why, result(e)]);
     const group = groups.get(key);
-    if (group) group.times++;
-    else groups.set(key, { key, latest: e, times: 1 });
+    if (group) group.ids.push(e.id);
+    else groups.set(key, { key, latest: e, ids: [e.id] });
   }
   return [
     ...recent.filter(isSending).reverse().map(one),
@@ -105,9 +107,9 @@ export function LivePage({ query, connection, lastAt }: { query: string; connect
   const offline = connection === "offline";
   const running = !paused && !offline;
   return (
-    <div className="live-page">
-      <section className="field-part">
-        <header className="live-head">
+    <div className="watch">
+      <div className="watch-main">
+        <header className="watch-head">
           <h1>Live</h1>
           <Facts items={items} running={running} offline={offline} cut={!!shown.recent?.more} />
           <button
@@ -121,13 +123,17 @@ export function LivePage({ query, connection, lastAt }: { query: string; connect
           </button>
         </header>
         <Field items={items} opened={opened} onOpen={open} running={running} offline={offline} lastAt={lastAt} />
-      </section>
-      <div className="live-side">
-        <section className="live-opened" aria-label="Opened request" key={opened}>
-          {opened === undefined ? <p className="hint">Choose a request to see what was sent and what came back.</p> : <Opened id={opened} running={running} />}
-        </section>
         {looks.length > 0 && <Looks looks={looks} opened={opened} onOpen={open} running={running} />}
       </div>
+      <section className="opened" aria-label="Opened request" key={opened}>
+        {opened === undefined ? (
+          <Notice title="Nothing went wrong in the last hour">
+            <p>Choose a request to see what was sent and what came back.</p>
+          </Notice>
+        ) : (
+          <Opened id={opened} running={running} />
+        )}
+      </section>
     </div>
   );
 }
@@ -196,10 +202,10 @@ function Field({ items, opened, onOpen, running, offline, lastAt }: FieldProps) 
   const now = useClock(calm.matches ? 1000 : 0, running, sending.length ? undefined : latest + span);
   const waited = (e: Exchange) => Math.max(0, now - e.created_at);
 
-  const left = 58;
-  const right = size.width - 26;
-  const top = 36;
-  const bottom = size.height - 38;
+  const left = 60;
+  const right = size.width - 18;
+  const top = 54; // a name fits between the title and a mark at the top
+  const bottom = size.height - 34;
   const width = right - left;
   const ceiling = sending.some((e) => waited(e) > span) || finished.some((e) => e.duration_ms > span) ? 600_000 : span;
   const x = (at: number) => right - ((now - at) / span) * width;
@@ -241,20 +247,20 @@ function Field({ items, opened, onOpen, running, offline, lastAt }: FieldProps) 
       {width > 0 && (
         <svg width={size.width} height={size.height} aria-hidden="true" className={offline ? "unsure" : undefined}>
           <defs>
-            <linearGradient id="hot" x1="0" y1="0" x2="0" y2="1">
-              <stop className="hot" offset="0" stopOpacity="0.2" />
-              <stop className="hot" offset="1" stopOpacity="0" />
-            </linearGradient>
             <linearGradient id="climb" x1="0" y1="0" x2="0" y2="1">
-              <stop className="climb" offset="0" stopOpacity="0.5" />
+              <stop className="climb" offset="0" stopOpacity="0.22" />
               <stop className="climb" offset="1" stopOpacity="0" />
             </linearGradient>
-            <clipPath id="minute">
-              <rect x={left - 6} y="0" width={width + 26} height={size.height} />
-            </clipPath>
+            {/* What gets older than the field fades out, as the lists do at their ends. */}
+            <linearGradient id="leaving" gradientUnits="userSpaceOnUse" x1={left} x2={left + 48} y1="0" y2="0">
+              <stop offset="0" stopColor="#000" />
+              <stop offset="1" stopColor="#fff" />
+            </linearGradient>
+            <mask id="minute" maskUnits="userSpaceOnUse" x={left} y="0" width={width + 24} height={size.height}>
+              <rect x={left} y="0" width={width + 24} height={size.height} fill="url(#leaving)" />
+            </mask>
           </defs>
-          <rect x={left} y={top} width={width} height={Math.max(0, y(3000) - top)} fill="url(#hot)" />
-          <text className="axis" x={left} y={top - 14}>
+          <text className="tick" x="10" y="14">
             Time to answer
           </text>
           {steps.map(
@@ -262,7 +268,7 @@ function Field({ items, opened, onOpen, running, offline, lastAt }: FieldProps) 
               ms <= ceiling && (
                 <g key={ms}>
                   <path className="grid" d={`M${left} ${y(ms)}H${right}`} />
-                  <text className="tick" x={left - 9} y={y(ms) + 4} textAnchor="end">
+                  <text className="tick" x="10" y={y(ms) + 4}>
                     {label}
                   </text>
                 </g>
@@ -270,13 +276,13 @@ function Field({ items, opened, onOpen, running, offline, lastAt }: FieldProps) 
           )}
           {[60, 45, 30, 15, 0].map(
             (s) =>
-              (width > 460 || s % 30 === 0) && (
-                <text key={s} className={s ? "tick" : "axis"} x={right - (s / 60) * width} y={bottom + 26} textAnchor={s === 60 ? "start" : s ? "middle" : "end"}>
+              (width > narrow || s % 30 === 0) && (
+                <text key={s} className="tick" x={right - (s / 60) * width} y={bottom + 28} textAnchor={s === 60 ? "start" : s ? "middle" : "end"}>
                   {s ? `${s} s ago` : "now"}
                 </text>
               ),
           )}
-          <g clipPath="url(#minute)">
+          <g mask="url(#minute)">
             {sending.map((e, i) => {
               const line = climb(waited(e), right, width, y);
               return (
@@ -292,18 +298,18 @@ function Field({ items, opened, onOpen, running, offline, lastAt }: FieldProps) 
             const ms = waited(e);
             const at = y(ms);
             const main = labelled === Number.NEGATIVE_INFINITY;
-            const label = main || at - labelled > 46;
+            const label = main || at - labelled > 38;
             if (label) labelled = at;
             return (
               <g key={e.id} className={e.id === opened ? "climbing chosen" : "climbing"}>
-                <circle className="glow" cx={right} cy={at} r={main ? 20 : 14} />
-                <circle className="head" cx={right} cy={at} r={main ? 9 : 6} />
+                <circle className="glow" cx={right} cy={at} r="14" />
+                <circle className="head" cx={right} cy={at} r="6" />
                 {label && (
                   <g textAnchor="end">
-                    <text className={main ? "timer main" : "timer"} x={right - 24} y={at - (main ? 24 : 16)}>
+                    <text className={main ? "timer main" : "timer"} x={right - 18} y={at - 25}>
                       {duration(ms)}
                     </text>
-                    <text className="route-name" x={right - 24} y={at - (main ? 6 : 1)}>
+                    <text className="route-name" x={right - 18} y={at - 9}>
                       {nameOf(e)}
                     </text>
                   </g>
@@ -360,8 +366,8 @@ function Marks({ finished, from, width, ceiling, top, bottom, opened }: MarksPro
     const x = ((endOf(e) - from) / span) * width;
     const at = y(e.duration_ms);
     const long = e.duration_ms >= slow;
-    // A name is left out where another one is, and for the chosen one, which has its own.
-    const named = long && e.id !== opened && !taken.some(([tx, ty]) => Math.abs(tx - x) < 260 && Math.abs(ty - at) < 40);
+    // A name is left out where another one is, and for the chosen one, which has its own. The list has them all.
+    const named = long && width > narrow && e.id !== opened && !taken.some(([tx, ty]) => Math.abs(tx - x) < 260 && Math.abs(ty - at) < 40);
     if (named) taken.push([x, at]);
     return (
       <g key={e.id} className={`mark-${e.outcome}`}>
@@ -395,20 +401,22 @@ function Callout({ exchange: e, x, y, left, right, bottom }: { exchange: Exchang
   const words = useRef<SVGGElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => setWidth(words.current!.getBBox().width + 28), [e]);
-  const below = y + 90 < bottom;
-  const boxX = Math.max(left, Math.min(x - width / 2, right - width));
-  const boxY = below ? y + 40 : y - 86;
+  // On the side where time has passed, so that it does not cover what is being sent; or on the other; or above or below.
+  const before = x - width - 22 >= left;
+  const beside = before || x + 22 + width <= right;
+  const boxX = before ? x - width - 22 : Math.min(x + 22, right - width);
+  const boxY = beside ? Math.min(y - 23, bottom - 36) : y > 70 ? y - 66 : y + 20;
   return (
     <g className={`callout ${tones[e.outcome]}`}>
-      <path className="stem" d={`M${x} ${below ? y + 17 : y - 17}V${below ? boxY : boxY + 46}`} />
-      <circle className="ring" cx={x} cy={y} r="17" />
-      <rect x={boxX} y={boxY} width={width} height="46" rx="12" />
+      <circle className="ring" cx={x} cy={y} r="14" />
+      <rect x={boxX} y={boxY} width={width} height="46" rx="14" />
       <g ref={words}>
         <text className="why" x={boxX + 14} y={boxY + 19}>
           {short(e.why, 40)}
         </text>
         <text className="route-name" x={boxX + 14} y={boxY + 37}>
-          {nameOf(e)} · {result(e)}
+          {nameOf(e)}
+          <tspan dx="8">{result(e)}</tspan>
         </text>
       </g>
     </g>
@@ -427,18 +435,19 @@ function Looks({ looks, opened, onOpen, running }: { looks: Look[]; opened?: num
   };
   return (
     <section className="looks">
-      <h2>
-        Worth a look <span>slow in the last minute, or went wrong in the last hour</span>
-      </h2>
+      <h2 title="Slow in the last minute, or went wrong in the last hour">Worth a look</h2>
       <ul onKeyDown={step}>
-        {looks.map(({ key, latest: e, times }) => (
+        {looks.map(({ key, latest: e, ids }) => (
           <li key={key}>
-            <button type="button" className="look" aria-current={e.id === opened ? "true" : undefined} onClick={() => onOpen(e.id)} title={`${e.why}\n${e.method} ${e.url}\n${e.project}, ${dateTime(e.created_at)}`}>
-              <i className={tones[e.outcome]} />
-              <span>{e.why}</span>
-              <strong className={tones[e.outcome]}>
-                {isSending(e) ? duration(Math.max(0, now - e.created_at)) : e.outcome === "passed" ? duration(e.duration_ms) : `${result(e)}${times > 1 ? ` ×${times}` : ""}`}
+            <button type="button" className="row with-mark" aria-current={ids.some((id) => id === opened) ? "true" : undefined} onClick={() => onOpen(e.id)} title={`${e.why}, ${e.project}, ${dateTime(e.created_at)}`}>
+              <Mark outcome={e.outcome} />
+              <span className="row-title">{e.why}</span>
+              <strong className={`row-side ${tones[e.outcome]}`}>
+                {isSending(e) ? duration(Math.max(0, now - e.created_at)) : e.outcome === "passed" ? duration(e.duration_ms) : `${result(e)}${ids.length > 1 ? ` ×${ids.length}` : ""}`}
               </strong>
+              <code className="row-sub">
+                {e.method} <Safe text={target(e.url)} />
+              </code>
             </button>
           </li>
         ))}
@@ -451,30 +460,27 @@ function Opened({ id, running }: { id: number; running: boolean }) {
   const { data: e } = useApi<Detail>(`/api/exchanges/${id}`);
   const now = useClock(100, running && !!e && isSending(e));
   if (!e) return <StepBody id={id} />; // it says why
-  // "status == 422" is told in figures.
-  const wanted = e.checks.map((c) => !c.passed && /^status == (\d+)$/.exec(c.expression)?.[1]).find(Boolean);
   return (
     <>
-      <h2>{e.why}</h2>
-      <p>
-        <code>
-          {e.method} <Safe text={e.url} />
-        </code>
-      </p>
-      <div className="verdict">
-        {wanted && (
-          <>
-            <span>
-              <strong>{wanted}</strong>expected
-            </span>
-            <span aria-hidden="true">→</span>
-          </>
-        )}
-        <span>
-          <strong className={tones[e.outcome]}>{isSending(e) ? duration(Math.max(0, now - e.created_at)) : result(e)}</strong>
-          {isSending(e) ? "waiting" : wanted ? "got" : [e.project, dateTime(e.created_at)].join("  ·  ")}
-        </span>
-      </div>
+      <header className="page-head">
+        <div>
+          <h2>{e.why}</h2>
+          <p className="target">
+            <ResultPill exchange={e} />
+            <code>
+              {e.method} <Safe text={e.url} />
+            </code>
+          </p>
+          <p>
+            {[e.project, dateTime(e.created_at), isSending(e) && `for ${duration(Math.max(0, now - e.created_at))}`, e.env, e.agent, e.machine].filter(Boolean).join("  ·  ")}
+          </p>
+        </div>
+        <div className="actions">
+          <CopyButton text={forAgent(e)} title="Copy for agent">
+            <Icon name="copy" />
+          </CopyButton>
+        </div>
+      </header>
       <StepBody id={id} />
     </>
   );
