@@ -217,6 +217,70 @@ export interface LiveProject {
   marks: Mark[];
 }
 
+export interface Totals {
+  requests: number;
+  questions: number;
+  resources: number;
+  broke: number;
+  fixed: number;
+  /** The median from breaking to a fix. */
+  fix_ms?: number;
+  /** At the end of the time. */
+  open: number;
+}
+
+/** A question that broke, was fixed, and broke again. */
+export interface Again {
+  /** The request that broke last. */
+  last: Exchange;
+  open: boolean;
+  breaks: number;
+  /** Tries that all passed, or all did not, in turn. Oldest first. */
+  course: { passed: boolean; count: number; from: number }[];
+  /** Of the server, when it changed as it broke last. */
+  version?: string;
+}
+
+/** An endpoint that needs much longer for an answer than it did. */
+export interface Slower {
+  endpoint: string;
+  resource: string;
+  before_ms: number;
+  after_ms: number;
+  /** So is the answer. */
+  larger: boolean;
+  points: { id: number; at: number; took_ms: number }[];
+  /** The first of the points after it got slower. */
+  split: number;
+}
+
+/** Several resources that broke at once. */
+export interface Outage {
+  parts: { resource: string; id: number; at: number; outcome: Outcome }[];
+  open: number;
+  /** Until the last of them was fixed, when all are. */
+  fix_ms?: number;
+}
+
+export interface ReportData {
+  now: Totals;
+  before: Totals;
+  again: Again[];
+  slower: Slower[];
+  together?: Outage;
+  /** Last tried first, and not all when there are many. */
+  open: LiveOpen[];
+  held: { resource: string; in_a_row: number; mended: boolean }[];
+}
+
+/** What the requests to a resource expected of it. */
+export interface Asked {
+  resource: string;
+  requests: number;
+  /** That it works, wrong input, not allowed, not there, conflict. Null when it cannot be asked of the resource. */
+  kinds: ({ count: number; open?: number; id?: number } | null)[];
+}
+
 export interface Stretch {
   from: number;
   to: number;

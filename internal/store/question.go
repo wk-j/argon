@@ -40,6 +40,7 @@ type attempt struct {
 	why          string
 	outcome      string
 	status       int
+	query        bool // the URL has one
 	question     *question
 }
 
@@ -120,6 +121,8 @@ func (s *Store) attempts(where string, args ...any) ([]*attempt, error) {
 			}
 			addresses[to] = a.place
 		}
+
+		a.query = strings.Contains(to.url, "?")
 
 		var h maphash.Hash
 		h.SetSeed(seed)

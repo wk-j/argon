@@ -7,6 +7,7 @@ import { ask, type Connection, followLinks, type Place, Shown, useApi, useArriva
 import { LiveHead, LivePage } from "./live";
 import { LookMenu } from "./look";
 import { ComparePage, EndpointsPage, InstallPage, Projects, RequestPage, SessionMenu, Sessions, usedBy } from "./pages";
+import { GapsPage, ReportPage, WeekPicker, weekOf } from "./report";
 import { StoryPage } from "./story";
 import { TimelinePage } from "./timeline";
 import { TurnPage } from "./turn";
@@ -47,12 +48,15 @@ const views = [
   ["story", "Story"],
   ["timeline", "Timeline"],
   ["endpoints", "Endpoints"],
+  ["report", "Report"], // of projects only
 ] as const;
 
-function viewOf(search: string): (typeof views)[number][0] {
+function viewOf(search: string, ofProject: boolean): (typeof views)[number][0] | "gaps" {
   const about = new URLSearchParams(search);
   if (about.has("endpoint") || about.has("result")) return "endpoints";
-  return views.find(([key]) => key === about.get("view"))?.[0] ?? "story";
+  const asked = about.get("view");
+  if (asked === "gaps" && ofProject) return asked;
+  return views.find(([key]) => key === asked && (key !== "report" || ofProject))?.[0] ?? "story";
 }
 
 function App() {
@@ -116,7 +120,9 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   const single = page === "project" && own.length === 1 ? own[0] : undefined; // a project of one session is that session
   const open = route.page === "session" ? session : single;
   // What was searched for is a list of requests, so it is shown as one.
-  const view = query ? "endpoints" : viewOf(place.search);
+  const view = query ? "endpoints" : viewOf(place.search, page === "project");
+  const week = weekOf(place.search);
+  const since = Math.min(...own.map((s) => s.started_at));
   const viewed = project !== undefined && own.length > 0 && (open !== undefined || page === "project");
   const live = route.page === "live" && all !== undefined && all.length > 0;
   const install = info?.install && route.page === "home" && (
@@ -141,6 +147,8 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
     const key = `${open?.id ?? project} ${query}`;
     if (view === "story") content = <StoryPage key={key} project={project} session={open} used={usedBy(about)} />;
     else if (view === "timeline") content = <TimelinePage key={key} project={project} session={open} />;
+    else if (view === "report") content = <ReportPage key={`${key} ${week.until}`} project={project} week={week} lastAt={Math.max(...own.map((s) => s.last_at))} />;
+    else if (view === "gaps") content = <GapsPage key={key} project={project} sessions={own.length} />;
     else content = <EndpointsPage key={key} project={project} session={open} envs={[...new Set(about.flatMap((s) => s.envs))]} query={query} />;
   } else
     content = (
@@ -196,12 +204,16 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
             {query ? (
               <span>Requests that match “{query}”</span>
             ) : (
-              views.map(([key, label], i) => (
-                <Link key={key} to={i ? `${place.path}?view=${key}` : place.path} aria-current={key === view ? "page" : undefined}>
-                  {label}
-                </Link>
-              ))
+              views.map(
+                ([key, label], i) =>
+                  (key !== "report" || page === "project") && (
+                    <Link key={key} to={i ? `${place.path}?view=${key}` : place.path} aria-current={key === view || (key === "report" && view === "gaps") ? "page" : undefined}>
+                      {label}
+                    </Link>
+                  ),
+              )
             )}
+            {(view === "report" || view === "gaps") && <WeekPicker path={place.path} week={view === "report" ? week : undefined} since={since} />}
           </nav>
         )}
       </header>

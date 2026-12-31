@@ -204,11 +204,7 @@ func usual(all []*attempt, a *attempt) int64 {
 			}
 		}
 	}
-	if len(took) == 0 {
-		return 0
-	}
-	slices.Sort(took)
-	return took[len(took)/2]
+	return median(took)
 }
 
 // matching finds the requests that have text in their URL, reason or a body.

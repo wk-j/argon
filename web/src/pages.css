@@ -309,6 +309,90 @@ button.press:active:not(:disabled) { scale: 0.96; }
 .hanging.blocked { --line-text: var(--color-status-blocked-text); }
 .hanging > .threads { height: 1px; }
 
+/* Report: findings with their proof, and what nobody asked */
+.week { display: flex; align-items: center; gap: 4px; margin: -4px -6px 0 auto; padding: 3px 5px !important; border-radius: 14px; color: var(--color-text-secondary); font-size: 14px; }
+.week strong { min-width: 150px; color: var(--color-text-primary); text-align: center; }
+.week > a, .none-there { display: grid; place-items: center; width: 26px; height: 24px; border-radius: 12px; color: var(--color-text-secondary); }
+.week > a:hover { background: var(--color-bg-neutral); color: var(--color-text-primary); }
+.week > :first-child:not(strong) .icon { rotate: 180deg; }
+.none-there { opacity: 0.35; }
+.report { display: flex; flex-direction: column; font-variant-numeric: proportional-nums; }
+.findings { position: relative; flex: 1 0 auto; padding: 14px 24px 10px; }
+.findings > .threads, .gaps > .threads { z-index: 0; }
+.findings > header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 14px 48px; padding: 8px 8px 0; }
+.findings h2, .gaps h2 { font-size: 31px; line-height: 1.24; text-wrap: balance; }
+.findings > header h2 { flex: 1 1 420px; max-width: 640px; }
+.findings dl { display: flex; gap: 34px; margin: 0; }
+.findings dl > div { display: grid; grid-template-columns: max-content 1fr; align-items: baseline; justify-content: start; gap: 0 9px; }
+.findings dt { order: 1; font-size: 15px; white-space: nowrap; }
+.findings dd { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.findings dd + dd { grid-column: 1 / -1; order: 2; color: var(--color-text-secondary); font-size: 13.5px; font-weight: 400; }
+.findings > section { display: grid; grid-template-columns: 50px minmax(0, 300px) minmax(0, 1fr); column-gap: 22px; align-items: center; margin-top: 46px; padding: 0 96px 0 6px; color: var(--color-text-primary); }
+.findings > section > .face { align-self: start; margin-top: 4px; }
+.findings > section > [data-drawing] { min-width: 0; margin-left: 42px; }
+.findings > section svg:not(.face, .icon) { display: block; overflow: visible; }
+.findings h3 { font-size: 21px; line-height: 1.28; text-wrap: balance; }
+.findings h3 + p { margin: 5px 0 4px; color: var(--color-text-secondary); font-size: 15px; overflow-wrap: anywhere; }
+/* The ring is of the finding, and not of the mood. */
+.findings .ringed { --line: inherit; }
+.findings .ring { animation: none; }
+.gap { --line: var(--color-text-secondary); }
+.thread.gap, .missing-line { stroke-width: 3; stroke-dasharray: 0.1 8.5; }
+.missing-line { stroke: var(--color-status-quiet-line); }
+.findings text { fill: var(--color-text-primary); font: 700 15px var(--sans); }
+.findings text:is(.pass, .fail, .quiet), .findings g:is(.pass, .fail) > text:not(.small) { fill: currentColor; font-size: 14px; }
+.findings text.small { fill: var(--color-text-secondary); font-size: 13.5px; font-weight: 400; }
+.findings text.large { font-size: 20px; }
+.findings text.on-asked { fill: var(--sheet); }
+.took { fill: none; stroke: var(--line); stroke-width: 5; stroke-linecap: round; opacity: 0.4; }
+.hint { fill: none; stroke: var(--color-text-secondary); stroke-width: 2; stroke-dasharray: 0.1 5; stroke-linecap: round; }
+.cut-out { fill: var(--sheet); }
+.asked { fill: var(--color-status-running-line); }
+.hole { fill: var(--sheet); stroke: var(--color-text-secondary); stroke-width: 2.5; stroke-dasharray: 4 5.05; stroke-linecap: round; }
+.cause { fill: var(--sheet); stroke: var(--color-status-fail-line); stroke-width: 4; }
+.still-open > li { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 12px; height: 58px; color: inherit; }
+.still-open > li > .face { grid-row: span 2; margin-top: 1px; }
+.still-open p { overflow: hidden; color: var(--color-text-secondary); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.still-open p:nth-child(2) { display: flex; align-items: center; gap: 14px; height: 34px; }
+.still-open p:nth-child(3) { margin-top: -5px; }
+.still-open p > a { overflow: hidden; color: var(--color-text-primary); font-size: 16px; font-weight: 700; text-overflow: ellipsis; }
+.still-open p > a::first-letter { text-transform: uppercase; }
+.still-open p > i { flex: 1 0 24px; height: 4px; border-radius: 2px 0 0 2px; background: var(--line); }
+.still-open b { margin-right: 8px; }
+.still-open .fail b { color: var(--color-status-fail-text); }
+.still-open .quiet b { color: var(--color-status-quiet-text); }
+.still-open .blocked b { color: var(--color-status-blocked-text); }
+.still-open > .more-open { display: block; height: 26px; padding-left: 46px; }
+.findings > .held { grid-template-columns: minmax(0, 200px) minmax(0, 1fr); align-items: center; margin-top: 58px; }
+.held ul { position: relative; display: flex; justify-content: space-around; isolation: isolate; }
+.held ul::before { content: ""; position: absolute; z-index: -1; inset: 21px 0 auto; height: 4px; border-radius: 2px; background: var(--color-status-pass-line); }
+.held li { display: grid; justify-items: center; color: var(--color-text-secondary); font-size: 13.5px; }
+.held .rim { stroke: var(--sheet); stroke-width: 12px; }
+.held strong { margin-top: 8px; color: var(--color-text-primary); font-size: 15px; line-height: 1.3; }
+
+.gaps { position: relative; flex: 1 0 auto; padding: 14px 24px 10px; }
+.gaps > header { padding: 4px 8px 0; }
+.gaps > header p { max-width: 90ch; margin-top: 2px; color: var(--color-text-secondary); font-size: 15px; }
+.gaps > .kinds, .gaps li { display: grid; grid-template-columns: 40px 126px repeat(5, minmax(0, 1fr)) 124px; align-items: center; padding: 0 78px 0 8px; }
+.gaps > .kinds { margin-top: 30px; }
+.kinds > span { white-space: nowrap; display: grid; justify-items: center; font-size: 15px; line-height: 1.35; }
+.kinds > :first-child { grid-column: 3; }
+.kinds code { color: var(--color-text-secondary); font-size: 13px; }
+.gaps li { position: relative; z-index: 1; min-height: 62px; }
+.gaps li h3 { overflow: hidden; width: fit-content; max-width: 100%; padding-left: 14px; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
+.gaps li small { padding-left: 14px; font-size: 14.5px; white-space: nowrap; width: fit-content; }
+.gaps small.missing { color: var(--color-status-quiet-text); font-weight: 700; }
+[data-cell] { display: grid; justify-items: center; }
+.asked-bead { position: relative; display: grid; place-items: center; border-radius: 50%; background: var(--color-status-running-line); box-shadow: 0 0 0 4px var(--sheet); color: var(--sheet); font-size: 14px; font-weight: 700; }
+.asked-bead:hover { background: var(--color-status-running-text); text-decoration: none !important; }
+.asked-bead > b { position: absolute; top: -13px; right: -14px; padding: 0 5px; border: 3px solid var(--sheet); border-radius: 13px; background: var(--color-status-fail-line); font-size: 12px; line-height: 16px; text-align: center; box-sizing: content-box; min-width: 8px; }
+.hole-button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 2.5px dashed var(--color-status-quiet-line); border-radius: 50%; background: var(--sheet); color: var(--color-status-pass-text); }
+.hole-button:hover { border-style: solid; background: var(--color-status-quiet-bg); }
+.start { position: relative; z-index: 1; margin-right: auto; padding-left: 32px; }
+.start > * { display: block; }
+.start strong { font-size: 17px; }
+.start span { color: var(--color-text-secondary); font-size: 14.5px; }
+
 .ends { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; min-height: 122px; padding-bottom: 14px; }
 /* What scrolls behind it fades, but for the lines at the right edge: they are seen down to the button. */
 .ends::before, .ends::after { content: ""; position: absolute; inset: 0 var(--edge) 0 0; border-radius: 0 0 0 24px; background: linear-gradient(transparent, var(--sheet) 34px); }
@@ -316,10 +400,33 @@ button.press:active:not(:disabled) { scale: 0.96; }
 .ends .hand-over { position: relative; z-index: 1; flex-direction: row-reverse; text-align: right; }
 
 @media (max-width: 1100px) {
+  .findings > section { grid-template-columns: 50px minmax(0, 1fr); padding-right: 62px; }
+  .findings > section > [data-drawing] { grid-column: 1 / -1; margin: 18px 0 0; }
+  .gaps > .kinds, .gaps li { grid-template-columns: 40px 104px repeat(5, minmax(0, 1fr)) 118px; padding-right: 56px; }
+  .kinds > span { font-size: 14px; }
+  .start { display: none; }
   .dock .hand-over { min-width: 0; }
   .dock li { max-width: 100%; }
 }
 @media (max-width: 800px) {
+  .findings, .gaps { padding-inline: 14px; }
+  .findings h2, .gaps h2 { font-size: 24px; }
+  .findings dl { flex-wrap: wrap; gap: 10px 26px; }
+  .findings dd { font-size: 24px; }
+  .findings > section { column-gap: 14px; padding: 0 44px 0 4px; }
+  .findings h3 { font-size: 18px; }
+  .findings > .held { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .held ul { flex-wrap: wrap; gap: 14px 18px; }
+  .held ul::before { content: none; }
+  .views:has(.week) { flex-wrap: wrap; row-gap: 6px; }
+  .week { order: 2; flex: 1 0 100%; margin: 2px 0 0 -8px; }
+  .gaps > .kinds { display: none; }
+  .gaps li { grid-template-columns: 40px repeat(5, minmax(0, 1fr)); row-gap: 8px; padding: 0 36px 0 4px; margin-top: 22px; }
+  .gaps li > :is(.face, h3, small) { grid-row: 1; }
+  .gaps li h3 { grid-column: 2 / span 3; }
+  .gaps li small { grid-column: 5 / -1; justify-self: end; font-size: 13px; }
+  .gaps li > [data-cell] { grid-row: 2; }
+  .gaps li > [data-cell]:nth-child(3) { grid-column: 1 / span 2; }
   .story, .timeline, .turn { padding-inline: 14px; }
   .axis path { display: none; }
   .line > header { top: 14px; left: 16px; z-index: 1; display: block; width: calc(100% - 60px); }

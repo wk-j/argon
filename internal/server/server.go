@@ -79,6 +79,8 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("GET /api/live", s.live)
 	mux.HandleFunc("GET /api/story", s.story)
 	mux.HandleFunc("GET /api/timeline", s.timeline)
+	mux.HandleFunc("GET /api/report", s.report)
+	mux.HandleFunc("GET /api/gaps", s.gaps)
 	mux.HandleFunc("GET /api/endpoints", s.endpoints)
 	mux.HandleFunc("GET /api/exchanges", s.exchanges)
 	mux.HandleFunc("POST /api/exchanges", s.begin)
@@ -314,6 +316,29 @@ func (s *server) timeline(w http.ResponseWriter, r *http.Request) {
 	if f := filter(r.URL.Query()); scoped(w, f) {
 		timeline, err := s.Store.Timeline(f.Project, f.SessionID)
 		reply(w, timeline, err)
+	}
+}
+
+func (s *server) report(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	f := filter(q)
+	if !scoped(w, f) {
+		return
+	}
+	from, err1 := strconv.ParseInt(q.Get("from"), 10, 64)
+	to, err2 := strconv.ParseInt(q.Get("to"), 10, 64)
+	if err1 != nil || err2 != nil || from >= to {
+		fail(w, http.StatusBadRequest, "from and to must be times in milliseconds, from before to")
+		return
+	}
+	report, err := s.Store.Report(f.Project, from, to)
+	reply(w, report, err)
+}
+
+func (s *server) gaps(w http.ResponseWriter, r *http.Request) {
+	if f := filter(r.URL.Query()); scoped(w, f) {
+		list, err := s.Store.Gaps(f.Project)
+		reply(w, list, err)
 	}
 }
 

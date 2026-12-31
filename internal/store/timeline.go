@@ -139,7 +139,10 @@ func (s *Store) Timeline(project string, session int64) (*Timeline, error) {
 		}
 	}
 	t.Troubles = t.Troubles[max(0, len(t.Troubles)-maxTroubles):]
-	t.Together = together(all, column)
+	if group := brokeAtOnce(all, 0); group != nil {
+		from := column(group.first.at)
+		t.Together = &Together{At: group.first.at, ID: group.first.id, Column: from, Columns: column(group.last.at) - from + 1, Resources: len(group.each)}
+	}
 	return t, nil
 }
 
@@ -186,21 +189,24 @@ func stretches(all []*attempt) []*Stretch {
 	return list
 }
 
-// together finds the most resources that broke at once, each no more than a
-// minute after the one before. A resource must have passed before: a set of
-// tests that never did says nothing about when.
-func together(all []*attempt, column func(int64) int) *Together {
+// breaks are requests that broke at about the same time.
+type breaks struct {
+	first, last *attempt
+	each        []*attempt // the first of each resource
+}
+
+// brokeAtOnce finds the most resources that broke at once since a time, each no
+// more than a minute after the one before. A resource must have passed before:
+// a set of tests that never did says nothing about when.
+func brokeAtOnce(all []*attempt, since int64) *breaks {
 	passed := map[string]bool{}
 	broken := map[*question]bool{}
-	var best *Together
-	var first, last *attempt
-	names := map[string]bool{}
+	var best, now *breaks
 	end := func() {
-		if len(names) > 1 && (best == nil || len(names) >= best.Resources) {
-			from := column(first.at)
-			best = &Together{At: first.at, ID: first.id, Column: from, Columns: column(last.at) - from + 1, Resources: len(names)}
+		if now != nil && len(now.each) > 1 && (best == nil || len(now.each) >= len(best.each)) {
+			best = now
 		}
-		clear(names)
+		now = nil
 	}
 	for _, a := range all {
 		if a.outcome == "sending" {
@@ -211,17 +217,19 @@ func together(all []*attempt, column func(int64) int) *Together {
 		if a.passed() {
 			passed[a.place.resource] = true
 		}
-		if !broke || a.outcome == "blocked" || !passed[a.place.resource] {
+		if !broke || a.at < since || a.outcome == "blocked" || !passed[a.place.resource] {
 			continue
 		}
-		if len(names) > 0 && a.at-last.at > atOnce.Milliseconds() {
+		if now != nil && a.at-now.last.at > atOnce.Milliseconds() {
 			end()
 		}
-		if len(names) == 0 {
-			first = a
+		if now == nil {
+			now = &breaks{first: a}
 		}
-		last = a
-		names[a.place.resource] = true
+		now.last = a
+		if !slices.ContainsFunc(now.each, func(b *attempt) bool { return b.place.resource == a.place.resource }) {
+			now.each = append(now.each, a)
+		}
 	}
 	end()
 	return best

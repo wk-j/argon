@@ -179,6 +179,7 @@ right page to be open.
   - **Endpoints**: a method and a path with `{id}` for numbers, UUIDs and keys, how each did over time, and its requests,
     newest first, starting with those that failed. The path is worked out when it is asked for (`store.Route`), not
     stored. Search results are shown here.
+- **Report** and **Blind spots**, of a project only: see [below](#report).
 - **Turning point**: one question through all its tries, and the last try that worked next to the first that did not, or
   the other way round. It says in a sentence what changed: the request, the check, the server's version, or none of
   these, which leaves the server's code or data.
@@ -200,6 +201,31 @@ when it is asked for: the same endpoint and environment, and either the same rea
 checks, or a replay. The URL alone would not do: `GET /me` is asked with a token and without one, and one passing says
 nothing about the other. A question is open when its last try did not pass, in whichever session that was. When a try
 passes only because its check was changed, the page says so instead of "Fixed".
+
+### Report
+
+The other pages show what happened; the report says what of it matters. It covers seven days and compares them with the
+seven before. argon has no AI, so each finding is a fixed rule over the requests (`store/report.go`), carries a link to
+the requests that prove it, and claims no more than they show. The server returns the facts, the page words them.
+
+- **Breaks again**: a question that broke, was fixed, and broke again. When the server called itself something else by
+  then, in a header such as `X-Version`, the page names that version. When every fix took less than half a minute, nobody
+  fixed anything, and the page says that it comes and goes.
+- **Takes longer**: an endpoint whose answers became at least twice as slow, and by 300 ms or more, at one moment, and
+  stayed so for three requests or more. The moment is the one that divides its times best, so one slow answer is none.
+- **Broke together**: at least three resources that broke within a minute of each other. The page calls one reason
+  probable, not certain.
+- **Still open**: what is left when the findings above are told.
+- **Nobody asked**: the number of gaps on the page of blind spots. It is about all of the history, so only the current
+  week has it.
+- **What held**: resources whose last five requests or more passed, and that need no work.
+
+What needs work comes first, and its lines lead to the button that hands all of it to the agent.
+
+**Blind spots** sorts every request by the status it expected: that it works, wrong input, not allowed, not there, or
+conflict. A kind that nobody expected of a resource is a gap, but only where it makes sense: a resource that was only
+read cannot have a conflict, one without an ID in its path cannot be missing, and "not allowed" needs a sign that the API
+knows who asks. Each gap is a button that copies the task to try it.
 
 ### Style
 
@@ -246,7 +272,9 @@ and tells the page to reload.
 The designs are in [ui/](ui/): `session-1` to `session-3` are Story, Timeline and Turning point, D is the endpoints view, A
 the request page and C the compare page. B was the first session page, which listed every request in order and did not
 hold up with thousands. A to C show an approval bar, which was dropped. `live-lines` is the live page; its line of the
-time a request may take came from another design, and its button moved to the bottom, where Story has it.
+time a request may take came from another design, and its button moved to the bottom, where Story has it. `report-1` and
+`report-3` are the report and the blind spots; what is still open was added, so that a failure is told that fits no other
+finding.
 
 ## Who may use a server
 

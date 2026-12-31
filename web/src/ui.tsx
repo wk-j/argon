@@ -47,7 +47,7 @@ export function Link({ to, ...rest }: { to: string } & AnchorHTMLAttributes<HTML
   return <a {...rest} href={to} />;
 }
 
-function useCopy(text: string) {
+export function useCopy(text: string) {
   const [state, setState] = useState<"" | "Copied" | "Could not copy">("");
   useEffect(() => {
     if (!state) return;

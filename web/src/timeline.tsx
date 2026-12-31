@@ -2,7 +2,7 @@ import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import type { Cell, Detail, Outcome, Session, Stretch, TimelineData, Trouble } from "./api";
 import { Face } from "./creatures";
 import { count, date, duration, minute, plural, resourceName, sameDay, span, target, time, tones } from "./format";
-import { ask, useApi, useMeasure } from "./hooks";
+import { ask, useApi, useMeasure, useSearch } from "./hooks";
 import { Proof } from "./story";
 import { Icon, Link, Notice, Safe, Verdict, verdict } from "./ui";
 
@@ -50,7 +50,8 @@ function timeAt({ stretches }: TimelineData, column: number) {
 /** Every resource on one clock. What broke together stands in one column. */
 export function TimelinePage({ project, session }: { project: string; session?: Session }) {
   const { data, error } = useApi<TimelineData>(`/api/timeline?${new URLSearchParams({ project, ...(session && { session: String(session.id) }) })}`);
-  const [point, setPoint] = useState<Point | undefined>(() => startOf(data));
+  const at = Number(useSearch().get("at")); // a request that went wrong, when a link leads to it
+  const [point, setPoint] = useState<Point | undefined>(() => startOf(data, at));
   const [unfolded, setUnfolded] = useState(false);
   const [box, width] = useMeasure((e: HTMLDivElement) => e.clientWidth, 0, [!data]);
   const move = (to: Point) => startTransition(() => setPoint({ id: to.id, column: to.column, row: to.row }));
@@ -68,9 +69,9 @@ export function TimelinePage({ project, session }: { project: string; session?: 
 
   const troubles = data?.troubles ?? none;
   // The first one is after a request that passed; the one in hand may have become older.
-  const at = troubles.findIndex((t) => t.id === point?.id);
-  const next = at < 0 ? troubles.find((t) => point && (t.column > point.column || (t.column === point.column && t.id > point.id))) : troubles[at + 1];
-  const previous = at < 0 ? troubles.findLast((t) => point && (t.column < point.column || (t.column === point.column && t.id < point.id))) : troubles[at - 1];
+  const place = troubles.findIndex((t) => t.id === point?.id);
+  const next = place < 0 ? troubles.find((t) => point && (t.column > point.column || (t.column === point.column && t.id > point.id))) : troubles[place + 1];
+  const previous = place < 0 ? troubles.findLast((t) => point && (t.column < point.column || (t.column === point.column && t.id < point.id))) : troubles[place - 1];
   useEffect(() => {
     for (const t of [next, previous]) if (t) ask(`/api/exchanges/${t.id}`);
     const onKey = (event: KeyboardEvent) => {
@@ -191,7 +192,7 @@ export function TimelinePage({ project, session }: { project: string; session?: 
         ) : (
           <>
             <p>
-              <strong>{at < 0 ? plural(troubles.length, "failure") : `Failure ${count(at + 1)} of ${count(troubles.length)}`}</strong>
+              <strong>{place < 0 ? plural(troubles.length, "failure") : `Failure ${count(place + 1)} of ${count(troubles.length)}`}</strong>
               <span>in {plural(new Set(troubles.map((t) => t.row)).size, "resource")}</span>
             </p>
             <button type="button" className="round" aria-label="Previous failure" disabled={!previous} onClick={() => previous && go(previous)}>
@@ -222,10 +223,10 @@ export function TimelinePage({ project, session }: { project: string; session?: 
 
 const none: Trouble[] = [];
 
-/** Starts where several broke together, or with the first that went wrong, or with the last request. */
-function startOf(data?: TimelineData): Point | undefined {
+/** Starts with the one asked for, or where several broke together, or with the first that went wrong, or with the last request. */
+function startOf(data: TimelineData | undefined, asked: number): Point | undefined {
   if (!data) return;
-  const first = data.troubles.find((t) => t.id === data.together?.id) ?? data.troubles[0];
+  const first = data.troubles.find((t) => t.id === asked) ?? data.troubles.find((t) => t.id === data.together?.id) ?? data.troubles[0];
   if (first) return { id: first.id, column: first.column, row: first.row };
   let last: Point | undefined;
   data.rows.forEach((r, row) => {
