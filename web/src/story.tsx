@@ -448,11 +448,10 @@ ${open.map(({ item: { latest, exchange } }) => latest ?? exchange).map((e) => `-
           const into = end.y + (i - (all.length - 1) / 2) * 16;
           const room = end.from - 56 - start;
           const beads = Math.min((t?.item.tries ?? 0) + 1, Math.floor(room / 13));
-          const lanes = t ? [t.lane] : [...new Set(rest.map((r) => r.lane))];
           return (
             <g key={t?.item.line ?? "rest"} className={tones[(t ?? rest.at(-1)!).item.exchange.outcome]}>
-              {lanes.map((lane) => (
-                <path key={lane} className="thread" d={turn(laneX(lane), from - 6, y)} />
+              {(t ? [t] : rest).map((r) => (
+                <path key={r.item.line} className={`thread ${tones[r.item.exchange.outcome]}`} d={turn(laneX(r.lane), from - 6, y)} />
               ))}
               {room > 20 && (
                 <>

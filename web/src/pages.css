@@ -175,7 +175,7 @@ button.press:active:not(:disabled) { scale: 0.96; }
 .coming strong { overflow: hidden; color: var(--color-text-primary); text-overflow: ellipsis; white-space: nowrap; }
 
 /* Turning point */
-.turn { display: flex; flex-direction: column; padding: 8px 24px 0; }
+.turn { display: flex; flex-direction: column; padding: 18px 24px 0; }
 .turn > header { display: flex; align-items: center; gap: 24px; padding: 6px 6px 0; }
 .turn h1 { font-size: 29px; line-height: 1.3; overflow-wrap: anywhere; }
 .course { position: relative; margin-top: 18px; }
