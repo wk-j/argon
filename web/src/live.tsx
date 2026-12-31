@@ -1,9 +1,10 @@
 import { type KeyboardEvent, type MouseEvent, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Detail, Exchange } from "./api";
+import { Face } from "./creatures";
 import { ago, dateTime, duration, forAgent, plural, result, target, time, tones } from "./format";
 import { type Connection, useApi } from "./hooks";
 import { StepBody } from "./pages";
-import { CopyButton, Icon, Mark, Notice, ResultPill, Safe } from "./ui";
+import { CopyButton, Icon, Notice, ResultPill, Safe } from "./ui";
 
 /** How much time the field shows. */
 const span = 60_000;
@@ -501,7 +502,7 @@ function Looks({ looks: all, opened, onOpen, running }: { looks: Look[]; opened?
         {looks.map(({ key, latest: e, ids }) => (
           <li key={key}>
             <button type="button" className="row with-mark" aria-current={ids.some((id) => id === opened) ? "true" : undefined} onClick={() => onOpen(e.id)} title={`${e.why}, ${e.project}, ${dateTime(e.created_at)}`}>
-              <Mark outcome={e.outcome} />
+              <Face project={e.project} resource={e.resource} outcome={e.outcome} size={28} />
               <span className="row-title">{e.why}</span>
               <strong className={`row-side ${tones[e.outcome]}`}>
                 {isSending(e) ? duration(Math.max(0, now - e.created_at)) : e.outcome === "passed" ? duration(e.duration_ms) : `${result(e)}${ids.length > 1 ? ` ×${ids.length}` : ""}`}

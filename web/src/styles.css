@@ -1,15 +1,17 @@
 :root {
-  --sans: system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --top: 60px;
+  --sans: "Bai Jamjuree Taper", system-ui, "Noto Sans Thai", sans-serif;
+  --mono: "M PLUS Code Taper", ui-monospace, Menlo, Consolas, monospace;
+  --bar: 60px;
+  --top: var(--bar); /* how much of the window the top bar takes; more where it has views to choose from */
   /* Three levels, each lighter than the one it lies on: the desk, a sheet, and what was opened on the sheet. */
   --desk: var(--color-bg-canvas);
   --sheet: var(--color-bg-surface-low);
   --opened: var(--color-bg-surface);
-  /* What can be typed in: lighter than the sheet in the light, darker in the dark. The other way it would hardly show. */
-  --field: light-dark(var(--color-bg-surface), var(--color-bg-well));
+  --field: var(--color-bg-surface); /* what can be typed in */
   --curve: 14px;
 }
+
+:root:has(.views) { --top: 102px; }
 
 * { box-sizing: border-box; }
 
@@ -28,7 +30,7 @@ body {
 
 h1, h2, h3, p, ul, ol, pre { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
-code, pre { font-family: var(--mono); font-size: 12.5px; }
+code, pre { font-family: var(--mono); font-size: 13.5px; }
 a { color: var(--color-status-running-text); text-decoration: none; text-underline-offset: 2px; }
 a:not([class]):hover { text-decoration: underline; }
 p a { font-weight: 600; }
@@ -106,11 +108,12 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
+  gap: 0 12px;
   height: var(--top);
   padding: 8px 44px 0 40px;
   background: var(--desk);
 }
+.top:has(.views) { grid-template-rows: calc(var(--bar) - 8px) auto; }
 .top::before {
   content: "";
   position: absolute;
@@ -136,10 +139,17 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
 .to-live:hover { background: var(--color-bg-neutral); }
 .to-live[aria-current] { background: var(--color-status-running-bg); color: var(--color-status-running-text); }
 .to-live.offline { color: var(--color-status-quiet-text); }
-.top nav { display: none; } /* the list of sessions says it, where there is room for one */
-.session-head { display: flex; flex: 1 1 auto; align-items: center; gap: 8px; min-width: 0; }
-/* The chosen session in the list is the title; this one is for screen readers, and where the list is not shown. */
-.session-head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.head { display: flex; flex: 1 1 auto; align-items: center; gap: 6px; min-width: 0; padding-left: 8px; }
+.head h1 { overflow: hidden; font-size: 28px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.head .icon-button { flex: none; margin: 4px 0 0; }
+.bar > .back { flex: 0 1 auto; min-width: 0; margin: 0 auto 0 -2px; }
+.bar > .back > span { overflow: hidden; text-overflow: ellipsis; }
+.views { display: flex; grid-column: 2; align-items: center; gap: 26px; align-self: start; padding: 1px 0 0 8px; font-size: 14.5px; }
+.top:not(:has(+ .layout > .sidebar)) .views { grid-column: 1 / -1; }
+.views > * { padding-bottom: 6px; border-bottom: 3px solid transparent; color: var(--color-text-secondary); }
+.views > a:hover { color: var(--color-text-primary); }
+.views > [aria-current] { border-color: var(--color-status-running-line); color: var(--color-text-primary); font-weight: 700; }
+.views > .up { display: none; }
 .facts { overflow: hidden; margin-right: 12px; color: var(--color-text-secondary); font-size: 13px; text-overflow: ellipsis; white-space: pre; }
 .search {
   display: flex;
@@ -159,9 +169,15 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
 .search input::placeholder { color: var(--color-text-secondary); opacity: 1; }
 .top .icon-button { margin-right: -7px; background: none; }
 .top .icon-button:hover { background: var(--color-bg-neutral); }
-#look {
-  inset: calc(var(--top) - 6px) 32px auto auto;
-  width: 220px;
+#look { inset: calc(var(--bar) - 6px) 32px auto auto; width: 220px; }
+#about { position-area: bottom span-right; width: 280px; font-size: 13.5px; }
+#about dl { margin: 2px 6px 12px; }
+#about dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 2px 0; }
+#about dt { color: var(--color-text-secondary); }
+#about dd { margin: 0; text-align: right; }
+#about p { display: flex; gap: 8px; }
+#about .error { margin-top: 8px; }
+#look, #about {
   margin: 0;
   padding: 12px;
   border: 0;
@@ -199,7 +215,7 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
 .content:only-child { grid-column: 1 / -1; }
 .with-list { display: grid; grid-template-columns: minmax(260px, 2fr) minmax(0, 3.3fr); align-items: start; }
 .opened { align-self: stretch; min-width: 0; padding-bottom: 8px; border-radius: 20px 0 24px 20px; background: var(--opened); }
-.sidebar, .requests, .endpoints { position: sticky; top: var(--top); max-height: calc(100vh - var(--top) - 24px); }
+.requests, .endpoints { position: sticky; top: var(--top); max-height: calc(100vh - var(--top) - 24px); }
 .sidebar, .requests, .endpoints .rows, .looks ul {
   overflow-y: auto;
   padding-bottom: 38px; /* the last row stays clear of the sheet's round corner */
@@ -207,7 +223,8 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
   scrollbar-width: none; /* a bar would part the chosen row from its sheet; the fades show there is more */
   mask-image: linear-gradient(transparent, #000 12px calc(100% - 28px), transparent);
 }
-.sidebar { z-index: 1; margin-right: -1px; padding-top: 26px; }
+/* Beside the views, not below them, so it lies on the top bar. */
+.sidebar { position: sticky; top: var(--bar); z-index: 4; max-height: calc(100vh - var(--bar) - 24px); margin: calc(var(--bar) - var(--top)) -1px 0 0; padding-top: 20px; }
 /* Starts below the round corner of what was opened, which the first row could not run into. */
 .requests { top: calc(var(--top) + 20px); max-height: calc(100vh - var(--top) - 44px); margin-top: 20px; padding-left: 14px; }
 .requests, .endpoints .rows, .looks ul { padding-top: calc(var(--curve) + 3px); mask-image: linear-gradient(transparent, #000 5px calc(100% - 28px), transparent); }
@@ -231,8 +248,16 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
   border-radius: inherit;
   background: var(--color-bg-neutral);
 }
-.row.with-mark { grid-template-columns: 24px minmax(0, 1fr) auto; }
-.row.with-mark .mark { grid-row: span 2; align-self: center; }
+.row.with-mark { grid-template-columns: 28px minmax(0, 1fr) auto; }
+.row.with-mark .face { grid-row: span 2; align-self: center; }
+/* Two lines that divide their width each in its own way */
+.sidebar .row { display: flex; flex-wrap: wrap; align-items: center; row-gap: 3px; padding-block: 11px 10px; }
+.sidebar .row-title { flex: 1 1 62%; font-size: 15px; }
+.sidebar .row-side { font-weight: 700; }
+.sidebar .row-sub { flex: 1 1 38%; white-space: pre; }
+.sidebar .faces { --behind: var(--desk); }
+.sidebar [aria-current] .faces { --behind: var(--sheet); }
+.sidebar .row:not([aria-current]):hover .faces { --behind: var(--color-bg-neutral); }
 .row-title, .row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-title .icon { margin-right: 4px; vertical-align: -1px; }
 .row-sub, .row-side { font-size: 12px; }
@@ -266,9 +291,8 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
   .content { --into: var(--opened); --join: ""; --corners: 14px 0 0 14px; }
 }
 
-.sidebar h2 { padding: 3px 26px 15px 16px; font-size: 19px; line-height: 1.4; overflow-wrap: anywhere; }
+.sidebar h2 { padding: 0 26px 12px 16px; font-size: 21px; line-height: 1.4; overflow-wrap: anywhere; }
 
-.mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
 .pill {
   display: inline-flex;
   align-items: center;
@@ -285,8 +309,8 @@ button[aria-pressed="true"] { background: var(--color-status-running-bg); color:
 /* Page heads and parts */
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 28px; padding: 18px 24px 8px; }
 .page-head > div:first-child { flex: 1 1 320px; min-width: 0; }
-.page-head :is(h1, h2) { font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; }
-.page-head h1 code { font-size: 17px; }
+.page-head :is(h1, h2) { font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
+.page-head h1 code { font-size: 18px; }
 .page-head p { margin-top: 4px; color: var(--color-text-secondary); font-size: 13px; white-space: pre-wrap; }
 .page-head .target { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .page-head p.target { color: var(--color-text-primary); }
@@ -301,7 +325,7 @@ details[open].part > summary { margin-bottom: 8px; }
 .well { min-width: 0; padding: 12px 16px; border-radius: 16px; background: var(--color-bg-well); }
 .well h3 { margin-bottom: 4px; font-size: 12px; font-weight: 400; color: var(--color-text-secondary); }
 .well pre, pre.well { max-height: 70vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
-.headers { margin-bottom: 12px; font: 12.5px/1.5 var(--mono); overflow-wrap: anywhere; color: var(--color-text-secondary); }
+.headers { margin-bottom: 12px; font: 13.5px/1.45 var(--mono); overflow-wrap: anywhere; color: var(--color-text-secondary); }
 .empty-body { color: var(--color-text-secondary); font-size: 13px; }
 .cut { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; color: var(--color-text-secondary); }
 .cut button { background: var(--color-bg-neutral); }
@@ -375,10 +399,12 @@ button.endpoint:hover { background: none; }
 .titles { min-height: 16px; color: var(--color-text-secondary); font-size: 11.5px; }
 .titles .field { justify-self: start; width: min(100%, 230px); margin-left: -14px; }
 .endpoint code { display: flex; min-width: 0; white-space: nowrap; }
-.endpoint code > span:first-child:not(:only-child) { flex: 0 0 56px; font-weight: 700; color: var(--color-text-secondary); }
+.endpoint code { align-items: center; }
+.endpoint code > .face { flex: none; margin-right: 10px; }
+.endpoint code > span:not(.route) { flex: 0 0 56px; font-weight: 700; color: var(--color-text-secondary); }
 /* Paths differ at their end, so a long one loses its start: rtl cuts there, and bdi keeps the text itself ltr. */
 .route { min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
-.endpoint.inside { padding-left: 36px; }
+.endpoint.inside { padding-left: 46px; }
 .resource-name { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
 .resource-name .icon { color: var(--color-text-secondary); }
 .resource-name code { display: block; overflow: hidden; text-overflow: ellipsis; }
@@ -390,25 +416,27 @@ button.endpoint:hover { background: none; }
   .endpoint > .trend { display: none; }
 }
 
-.projects { padding: 14px 24px 24px; }
+.projects { padding: 10px 24px 24px; }
 .projects header { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 14px; }
-.projects h1, .watch h1, .install .notice > h2 { font-size: 22px; line-height: 1.4; }
-.projects ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.projects h1, .watch h1, .install .notice > h2 { font-size: 28px; line-height: 1.35; }
+.projects ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; }
 .project {
+  --behind: var(--opened);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 22px 12px;
-  padding: 14px 18px 16px;
+  gap: 2px 12px;
+  padding: 16px 20px 18px;
   border-radius: 20px;
   background: var(--opened);
   color: var(--color-text-secondary);
   font-size: 13px;
   text-decoration: none;
 }
-.project > :nth-child(even) { justify-self: end; }
-.project:hover { background: var(--color-bg-neutral); }
-.project > :first-child { overflow: hidden; color: var(--color-text-primary); font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.project:hover { --behind: var(--color-bg-neutral); background: var(--color-bg-neutral); }
+.project > :first-child { overflow: hidden; color: var(--color-text-primary); font-size: 19px; text-overflow: ellipsis; white-space: nowrap; }
+.project > span { grid-column: 1 / -1; white-space: pre-wrap; }
+.project > .faces { justify-content: start; margin-top: 22px; }
 
 .alone-head { display: none; gap: 6px; justify-items: start; padding: 14px 24px 0; font-size: 13px; }
 .alone-head h2 { font-size: 16px; overflow-wrap: anywhere; }
@@ -418,11 +446,11 @@ button.endpoint:hover { background: none; }
 .results > button { margin-left: auto; }
 .more { padding: 12px 24px; font-size: 12px; color: var(--color-text-secondary); }
 
-.story { padding: 10px 10px 0; }
+.steps-list { padding: 10px 10px 0; }
 .step { content-visibility: auto; contain-intrinsic-size: auto 54px; }
 .step-head {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
   width: 100%;
@@ -437,12 +465,12 @@ button.endpoint:hover { background: none; }
 .step-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; font-size: 12px; color: var(--color-text-secondary); }
 .step-sub code { overflow-wrap: anywhere; }
 .step-result { font: 700 13px/1.35 var(--sans); text-align: right; }
-.step-body { padding: 4px 14px 14px 48px; }
+.step-body { padding: 4px 14px 14px 54px; }
 .step-body pre { max-height: 340px; }
 .step-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 20px; padding: 3px 16px; font-size: 13px; color: var(--color-text-secondary); }
 .step-links > span { margin-right: auto; }
 
-.diff { padding: 12px 0; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff { padding: 12px 0; font: 13.5px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .diff > div { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; padding: 0 16px; background: var(--bg, none); }
 .diff > div > span:first-child { font-weight: 700; }
 .compare-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 15px; }
@@ -530,27 +558,24 @@ button.row:not([aria-current]):hover { background: none; }
   .top::before { inset-inline: 12px; }
   .bar { display: contents; }
   .places { margin-right: auto; }
-  .top nav { order: 4; display: flex; flex: 1 0 100%; padding-bottom: 6px; font-size: 13px; white-space: nowrap; }
-  .top nav > * { overflow: hidden; color: var(--color-text-secondary); text-overflow: ellipsis; }
-  .top nav > * + *::before { content: "/"; margin-inline: 8px; }
+  .bar > .back { order: 4; flex: 1 0 100%; margin: 0 0 4px -9px; }
   .search { order: 3; flex: 1 0 100%; }
-  .session-head { order: 4; flex: 1 0 100%; flex-wrap: wrap; }
-  .session-head h1 { position: static; flex: 1 0 100%; width: auto; height: auto; clip-path: none; font-size: 22px; line-height: 1.2; }
+  .head { order: 4; flex: 1 0 100%; padding: 0; }
+  .head h1 { font-size: 24px; }
+  .views { order: 5; flex: 1 0 100%; gap: 20px; padding: 0 0 4px; }
+  .views > .up { display: block; order: 1; overflow: hidden; margin-left: auto; text-overflow: ellipsis; white-space: nowrap; }
+  .views > .up::before { content: "in "; }
   .facts { flex: 1 0 100%; white-space: pre-wrap; }
   .watch-head h1 { flex: 1; }
   .watch-head .facts { order: 1; flex: 1 0 100%; }
   .watch-head .facts:empty { display: none; }
   .layout { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0 12px 16px; }
   .content { min-height: 0; }
-  /* On the page of a project its sessions lie between the bar and the sheet, and name what is open. */
-  .top:has(+ [data-page="project"]) { padding-inline: 16px; }
-  .top:has(+ [data-page="project"])::before, .top:has(+ [data-page="project"]) :is(nav, .session-head) { display: none; }
-  [data-page="project"] .content { margin-top: 0; padding-top: 0; }
-  /* A project shows its sessions above what they did; a session is on its own. */
-  .sidebar { position: static; max-height: 40vh; margin: 0; padding-block: 12px 24px; }
+  /* A project shows its sessions below what they did; a session is on its own. */
+  .sidebar { position: static; order: 2; max-height: none; margin: 0; padding-block: 12px 24px; mask-image: none; }
   .layout:not([data-page="project"]) .sidebar { display: none; }
   .page-head { padding: 18px 20px 8px; }
   .pair { grid-template-columns: minmax(0, 1fr); }
-  .story { padding: 0 4px; }
+  .steps-list { padding: 0 4px; }
   .step-body { padding-left: 14px; }
 }

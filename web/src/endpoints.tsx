@@ -1,6 +1,7 @@
 import { useContext, useState } from "react";
 import type { Endpoint, Outcome, Tally } from "./api";
-import { count, dateTime, plural, resource, tally } from "./format";
+import { Face } from "./creatures";
+import { count, dateTime, plural, tally } from "./format";
 import { Shown } from "./hooks";
 import { Icon, Link, Safe } from "./ui";
 
@@ -38,10 +39,9 @@ const compare = (a: Tally, b: Tally, nameA: string, nameB: string) =>
 function byResource(list: Endpoint[]) {
   const groups = new Map<string, Endpoint[]>();
   for (const e of list) {
-    const name = resource(e.route);
-    const group = groups.get(name);
+    const group = groups.get(e.resource);
     if (group) group.push(e);
-    else groups.set(name, [e]);
+    else groups.set(e.resource, [e]);
   }
   return [...groups]
     .map(([name, endpoints]) => ({
@@ -93,8 +93,11 @@ export const inWords = (name: string, c: Tally & { last_at: number }) =>
 /** With this many endpoints or fewer, all of them are in view and there is nothing to filter. */
 const few = 20;
 
+/** How the requests to a resource went, as its creature shows it. */
+const worst = (c: Tally): Outcome => problems.find(([key]) => c[key])?.[0] ?? "passed";
+
 /** Everything a session or project sent requests to, a resource at a time. */
-export function Endpoints({ list, picked, searching }: { list: Endpoint[]; picked?: Endpoint; searching: boolean }) {
+export function Endpoints({ project, list, picked, searching }: { project: string; list: Endpoint[]; picked?: Endpoint; searching: boolean }) {
   const { path } = useContext(Shown);
   const [text, setText] = useState("");
   const [choices, setChoices] = useState<Record<string, boolean>>({});
@@ -113,6 +116,7 @@ export function Endpoints({ list, picked, searching }: { list: Endpoint[]; picke
         {...about(inWords(nameOf(e), e))}
       >
         <code>
+          {!inside && <Face project={project} resource={e.resource} outcome={worst(e)} size={22} />}
           <span>{e.method}</span>
           <span className="route">
             <bdi>
@@ -149,7 +153,7 @@ export function Endpoints({ list, picked, searching }: { list: Endpoint[]; picke
       <ul className="rows">
         {list.length > 1 && (
           <li>
-            <Link to={path} className="endpoint" aria-current={picked ? undefined : "true"} {...about(inWords("All endpoints", all))}>
+            <Link to={`${path}?view=endpoints`} className="endpoint" aria-current={picked ? undefined : "true"} {...about(inWords("All endpoints", all))}>
               <span className="all">All endpoints</span>
               <Cells counts={all} />
             </Link>
@@ -168,6 +172,7 @@ export function Endpoints({ list, picked, searching }: { list: Endpoint[]; picke
                 onClick={() => setChoices({ ...choices, [name]: !open })}
               >
                 <span className="resource-name">
+                  <Face project={project} resource={name} outcome={worst(counts)} size={22} />
                   <Icon name="chevron" />
                   <code>
                     <Safe text={name} />

@@ -1,10 +1,22 @@
-import type { Endpoint, Exchange, Outcome, Tally } from "./api";
+import type { Endpoint, Exchange, Outcome, Session, Tally } from "./api";
 
 const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const minuteClock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short" });
 
 export const time = (ms: number) => clock.format(ms);
+/** Without seconds. */
+export const minute = (ms: number) => minuteClock.format(ms);
+export const date = (ms: number) => day.format(ms);
+export const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+
+/** When something was last used: the time today, and the day before that. */
+export function lately(ms: number, now: number) {
+  if (sameDay(ms, now)) return minute(ms);
+  if (sameDay(ms, now - 24 * 3600_000)) return "Yesterday";
+  return now - ms < 6 * 24 * 3600_000 ? weekday.format(ms) : date(ms);
+}
 
 export const dateTime = (ms: number) =>
   new Date(ms).toDateString() === new Date().toDateString() ? time(ms) : `${day.format(ms)} ${time(ms)}`;
@@ -26,6 +38,16 @@ export function duration(ms: number) {
   return hours < 48 ? `${hours}h ${minutes % 60}m` : `${Math.floor(hours / 24)} days`;
 }
 
+/** A length of time in a sentence. */
+export function span(ms: number) {
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 1) return `${Math.max(1, Math.round(ms / 1000))} s`;
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
+  return `${Math.round(hours / 24)} days`;
+}
+
 export function bytes(n: number) {
   if (n < 1024) return `${n} bytes`;
   return n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
@@ -41,8 +63,8 @@ export function target(url: string) {
   return rest.startsWith("/") ? rest : `/${rest}`;
 }
 
-/** What a route is about: its first part, after any /api or version. */
-export const resource = (route: string) => /^(?:\/(?:api|v\d+))*\/[^/]*/.exec(route)?.[0] ?? route;
+/** What people call a resource: orders for /v1/orders. */
+export const resourceName = (resource: string) => resource.slice(resource.lastIndexOf("/") + 1) || "/";
 
 const statusNames: Record<number, string> = {
   200: "OK", 201: "Created", 202: "Accepted", 204: "No Content", 301: "Moved", 302: "Found", 303: "See Other",
@@ -79,12 +101,10 @@ export function tally(list: Tally[]): Tally {
   return all;
 }
 
-/** What deserves a look, if anything does. */
-export function notable(s: Tally): { text: string; tone: Tone } | undefined {
-  if (s.sending) return { text: "sending", tone: "running" };
-  if (s.failed) return { text: `${count(s.failed)} failed`, tone: "fail" };
-  if (s.no_response) return { text: "no response", tone: "quiet" };
-  if (s.blocked) return { text: "blocked", tone: "blocked" };
+/** How many questions are not answered as expected, in words. Empty when all are. */
+export function stillOpen(sessions: Session[]) {
+  const open = sessions.reduce((sum, s) => sum + s.open, 0);
+  return open ? `${count(open)} open` : "";
 }
 
 export const projectPath = (name: string) => `/project/${encodeURIComponent(name)}`;

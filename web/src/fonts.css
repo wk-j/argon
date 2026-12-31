@@ -1,0 +1,5 @@
+/* Made by scripts/fonts.py. Their licence is in public/fonts-license.txt, which the server offers with them. */
+@font-face { font-family: "Bai Jamjuree Taper"; src: url("fonts/BaiJamjureeTaper-Regular.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Bai Jamjuree Taper"; src: url("fonts/BaiJamjureeTaper-Bold.woff2") format("woff2"); font-weight: 700; }
+@font-face { font-family: "M PLUS Code Taper"; src: url("fonts/MPLUSCodeTaper-Regular.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "M PLUS Code Taper"; src: url("fonts/MPLUSCodeTaper-Bold.woff2") format("woff2"); font-weight: 700; }

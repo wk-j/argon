@@ -1,5 +1,5 @@
 import { type AnchorHTMLAttributes, type ReactNode, startTransition, useEffect, useRef, useState } from "react";
-import { type Body, type Check, type Exchange, type Headers, type Outcome, request } from "./api";
+import { type Body, type Check, type Exchange, type Headers, request } from "./api";
 import { bytes, result, type Tone, tones } from "./format";
 
 const icons: Record<string, string> = {
@@ -13,6 +13,9 @@ const icons: Record<string, string> = {
   chevron: "M6 4l4 4-4 4",
   copy: "M6 6h7.5v7.5H6zM3 10V2.5h7.5",
   theme: "M8 2.5a5.5 5.5 0 1 0 .01 0",
+  more: "M3.5 8h.01M8 8h.01M12.5 8h.01",
+  next: "M4 3l7 5-7 5zM13 3v10",
+  previous: "M12 3L5 8l7 5zM3 3v10",
 };
 
 export function Icon({ name, size = 14 }: { name: string; size?: number }) {
@@ -21,23 +24,6 @@ export function Icon({ name, size = 14 }: { name: string; size?: number }) {
       <path d={icons[name]} />
       {name === "theme" && <path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" />}
     </svg>
-  );
-}
-
-const outcomeNames: Record<Outcome, string> = {
-  passed: "Passed",
-  failed: "Failed",
-  no_response: "No response",
-  blocked: "Blocked",
-  sending: "Sending",
-};
-
-export function Mark({ outcome }: { outcome: Outcome }) {
-  const tone = tones[outcome];
-  return (
-    <span className={`mark ${tone}`} role="img" aria-label={outcomeNames[outcome]}>
-      <Icon name={tone} />
-    </span>
   );
 }
 
@@ -59,28 +45,44 @@ export function Link({ to, ...rest }: { to: string } & AnchorHTMLAttributes<HTML
   return <a {...rest} href={to} />;
 }
 
-/** Copies text. A title is for a button that shows only an icon. */
-export function CopyButton({ text, title, children }: { text: string; title?: string; children: ReactNode }) {
+function useCopy(text: string) {
   const [state, setState] = useState<"" | "Copied" | "Could not copy">("");
   useEffect(() => {
     if (!state) return;
     const timer = setTimeout(() => setState(""), 1600);
     return () => clearTimeout(timer);
   }, [state]);
+  const copy = () =>
+    void navigator.clipboard.writeText(text).then(
+      () => setState("Copied"),
+      () => setState("Could not copy"),
+    );
+  return [state, copy] as const;
+}
+
+/** Copies text. A title is for a button that shows only an icon. */
+export function CopyButton({ text, title, children }: { text: string; title?: string; children: ReactNode }) {
+  const [state, copy] = useCopy(text);
   return (
-    <button
-      type="button"
-      className={title && "icon-button"}
-      title={title}
-      onClick={() =>
-        navigator.clipboard.writeText(text).then(
-          () => setState("Copied"),
-          () => setState("Could not copy"),
-        )
-      }
-    >
+    <button type="button" className={title && "icon-button"} title={title} onClick={copy}>
       <span aria-live="polite">{state || children}</span>
     </button>
+  );
+}
+
+/** The main thing to do on a page: copies what an agent needs to know. */
+export function HandOver({ text, note }: { text: string; note: string }) {
+  const [state, copy] = useCopy(text);
+  return (
+    <div className="hand-over">
+      <button type="button" className="press" aria-label="Hand to the agent" title="Copies what the agent needs to know" onClick={copy}>
+        <Icon name={state === "Copied" ? "pass" : "copy"} size={32} />
+      </button>
+      <p aria-live="polite">
+        <strong>{state === "Copied" ? "Copied for the agent" : state || "Hand to the agent"}</strong>
+        <span>{note}</span>
+      </p>
+    </div>
   );
 }
 
@@ -98,6 +100,80 @@ export function Safe({ text }: { text: string }) {
     ) : (
       part
     ),
+  );
+}
+
+/** Why there was no answer, in a few words. */
+export function noAnswer(e: Exchange) {
+  const error = e.error ?? "";
+  const within = /within (\d+)\s?s/.exec(error);
+  if (within) return `no answer in ${within[1]} s`;
+  if (e.state === "interrupted") return "argon was stopped";
+  if (error.includes("connection refused")) return "connection refused";
+  if (error.includes("no such host")) return "host not found";
+  return "no answer";
+}
+
+/** The first thing that was not as expected. The status needs no name. */
+export function verdict(e: Exchange): { name?: string; expected?: string; got: string; more: number } {
+  if (e.outcome === "blocked") return { got: "not sent", more: 0 };
+  if (e.outcome === "no_response") return { got: noAnswer(e), more: 0 };
+  const failed = e.checks.filter((c) => !c.passed);
+  const c = failed[0];
+  if (!c) return { got: result(e, true), more: 0 };
+  const { predicate, query } = partsOf(c);
+  const { name, filters } = c.kind === "capture" ? { name: c.expression, filters: "" } : nameOf(query);
+  return {
+    name: name === "status" ? undefined : `${name} ${filters}`.trim(),
+    expected: inLine(predicate ?? c.expected, 60),
+    got: inLine(c.actual, 60),
+    more: failed.length - 1,
+  };
+}
+
+export function verdictText(e: Exchange) {
+  const { name, expected, got } = verdict(e);
+  return [name, expected && `expected ${expected},`, e.outcome === "failed" ? `got ${got}` : got].filter(Boolean).join(" ");
+}
+
+/** expected 422  got 500 */
+export function Verdict({ exchange: e }: { exchange: Exchange }) {
+  const { name, expected, got, more } = verdict(e);
+  return (
+    <span className={`verdict ${tones[e.outcome]}`} title={e.error}>
+      {name && <code>{name}</code>}
+      {expected && (
+        <span>
+          expected <Safe text={expected} />
+        </span>
+      )}
+      <b>
+        {e.outcome === "failed" && "got "}
+        <Safe text={got} />
+      </b>
+      {e.outcome === "blocked" && <span>{e.error}</span>}
+      {more > 0 && <span>and {more} more</span>}
+    </span>
+  );
+}
+
+/** What came of the checks that failed before: 201 → 409. */
+export function Change({ before, after }: { before: Exchange; after: Exchange }) {
+  const pairs = before.checks
+    .filter((c) => !c.passed)
+    .flatMap((c) => {
+      const now = after.checks.find((d) => d.expression === c.expression);
+      return now && now.actual !== c.actual ? [{ name: nameOf(partsOf(c).query).name, from: inLine(c.actual, 40), to: inLine(now.actual, 40) }] : [];
+    });
+  if (pairs.length === 0) pairs.push({ name: "status", from: before.status ? String(before.status) : verdict(before).got, to: String(after.status) });
+  return (
+    <span className="change">
+      {pairs.slice(0, 2).map(({ name, from, to }) => (
+        <span key={name}>
+          {name !== "status" && <code>{name}</code>} <code className={tones[before.outcome]}>{from}</code> → <code className="pass">{to}</code>
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -219,6 +295,29 @@ export function HeaderList({ headers }: { headers: Headers }) {
   );
 }
 
+/** Puts short objects and arrays of indented JSON on one line. */
+function compact(text: string) {
+  if (!/^[[{]/.test(text)) return text;
+  const lines: string[] = [];
+  const indent = (line: string) => line.search(/\S/);
+  for (const line of text.split("\n")) {
+    lines.push(line);
+    const end = /^\s*([\]}],?)$/.exec(line)?.[1];
+    if (!end) continue;
+    let at = lines.length - 2;
+    while (at > 0 && indent(lines[at]!) > indent(line)) at--;
+    const start = lines[at];
+    if (start === undefined || !/[[{]$/.test(start)) continue;
+    const gap = end[0] === "}" ? " " : "";
+    const one = `${start}${gap}${lines
+      .slice(at + 1, -1)
+      .map((l) => l.trim())
+      .join(" ")}${gap}${end}`;
+    if (one.length - indent(one) <= 64) lines.splice(at, lines.length, one);
+  }
+  return lines.join("\n");
+}
+
 export function BodyText({ body, empty }: { body: Body; empty?: string }) {
   const [full, setFull] = useState<{ hash: string; text: string }>();
   const [error, setError] = useState("");
@@ -227,7 +326,7 @@ export function BodyText({ body, empty }: { body: Body; empty?: string }) {
   return (
     <>
       <pre>
-        <Safe text={showFull ? full.text : body.text} />
+        <Safe text={showFull ? full.text : compact(body.text)} />
       </pre>
       {body.cut && !showFull && (
         <div className="cut">

@@ -1,5 +1,6 @@
-/* The themes. Each colour has a value for light and one for dark. Paper is what is not set otherwise; its colours are
-   those of the Nova project "argon". Text has a contrast of at least 4.5:1 on everything it lies on, 7:1 in Contrast. */
+/* The themes. Each colour has a value for light and one for dark. Argon applies when none was chosen: the gas glows
+   violet. Paper is what the others do not set themselves. Text has a contrast of at least 4.5:1 on everything it lies on,
+   7:1 in Contrast. */
 :root,
 [data-theme="paper"] {
   --color-bg-canvas: light-dark(#e8e3d9, #191816);
@@ -26,6 +27,34 @@
   --color-status-running-text: light-dark(#2a5aad, #6ea0ff);
   --color-text-primary: light-dark(#1c2330, #ebe6dc);
   --color-text-secondary: light-dark(#5d6676, #b5ad9f);
+}
+
+:root:is(:not([data-theme]), [data-theme=""]),
+[data-theme="argon"] {
+  --color-bg-canvas: light-dark(#e5e1f0, #0d0b14);
+  --color-bg-neutral: light-dark(#e8e3f5, #2d2740);
+  --color-bg-surface: light-dark(#ffffff, #211c2e);
+  --color-bg-surface-low: light-dark(#f5f3fb, #16131f);
+  --color-bg-well: light-dark(#eeeaf8, #100d18);
+  --color-border-default: light-dark(#d0c9e2, #3a334b);
+  --color-shadow-lift: light-dark(rgba(44,30,92,.17), rgba(0,0,0,.55));
+  --color-status-blocked-bg: light-dark(#faf1d4, #332a12);
+  --color-status-blocked-line: light-dark(#8f6c0b, #e6c35a);
+  --color-status-blocked-text: light-dark(#6f5712, #e6c35a);
+  --color-status-fail-bg: light-dark(#fde4e8, #3a1a26);
+  --color-status-fail-line: light-dark(#cf3450, #ff7d7d);
+  --color-status-fail-text: light-dark(#a62640, #ff8f8f);
+  --color-status-pass-bg: light-dark(#dcf4ea, #14302a);
+  --color-status-pass-line: light-dark(#12875f, #5fd3a8);
+  --color-status-pass-text: light-dark(#0f6a4b, #5fd3a8);
+  --color-status-quiet-bg: light-dark(#fdeed8, #382815);
+  --color-status-quiet-line: light-dark(#c4720c, #ffb861);
+  --color-status-quiet-text: light-dark(#8a5007, #ffb861);
+  --color-status-running-bg: light-dark(#e6e0fd, #2b2349);
+  --color-status-running-line: light-dark(#6a50e0, #a996ff);
+  --color-status-running-text: light-dark(#5a40d2, #b7a7ff);
+  --color-text-primary: light-dark(#1b1628, #f1edf9);
+  --color-text-secondary: light-dark(#5d5571, #aea6c2);
 }
 
 [data-theme="slate"] {

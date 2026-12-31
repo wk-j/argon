@@ -29,12 +29,23 @@ export interface Session extends Tally {
   started_at: number;
   last_at: number;
   envs: string[];
+  /** How many questions last asked here are not answered as expected. */
+  open: number;
+  /** What requests were sent to, in order of first use. */
+  resources: Used[];
+}
+
+export interface Used {
+  name: string;
+  /** The worst outcome of its open questions. */
+  open?: Outcome;
 }
 
 /** A method and route, and how the requests to it went. */
 export interface Endpoint extends Tally {
   method: string;
   route: string;
+  resource: string;
   last_at: number;
   last_failed_at?: number;
   /** Requests that passed after the last failure. */
@@ -60,6 +71,7 @@ export interface Exchange {
   why: string;
   method: string;
   url: string;
+  resource: string;
   hurl?: string;
   request_headers?: Headers;
   status?: number;
@@ -84,13 +96,110 @@ export interface Try {
   created_at: number;
   duration_ms: number;
   why: string;
+  session_id: number;
   session: string;
 }
 
 export interface Detail extends Exchange {
   request_body: Body;
   response_body: Body;
+  /** Of the question it asks, oldest first. */
   tries: Try[];
+}
+
+/** What happened: requests that passed, a question that broke, or one that was fixed. */
+export type Item = Run | Broke | Fixed;
+
+export interface Run {
+  kind: "run";
+  at: number;
+  count: number;
+  /** The range of its requests. */
+  first: number;
+  last: number;
+  resources: string[];
+  /** Only when it is one request. */
+  exchange?: Exchange;
+}
+
+export interface Broke {
+  kind: "broke";
+  at: number;
+  exchange: Exchange;
+  /** The same for the item that fixes it. */
+  line: number;
+  /** Tries after the first that did not pass either. */
+  tries?: number;
+  /** The last of them. */
+  latest?: Exchange;
+  /** They did not all end the same way. */
+  varied?: boolean;
+  /** How often it broke, when it comes and goes. */
+  times?: number;
+  open?: boolean;
+  /** The try that passed, in another session. */
+  later?: Try;
+}
+
+export interface Fixed {
+  kind: "fixed";
+  at: number;
+  exchange: Exchange;
+  /** The last try that did not pass. */
+  before: Exchange;
+  /** When it broke. */
+  since: number;
+  line?: number;
+  tries?: number;
+}
+
+export interface StoryData {
+  items: Item[];
+  /** How many of the earliest were left out. */
+  skipped: number;
+  sending: Exchange[];
+}
+
+export interface Stretch {
+  from: number;
+  to: number;
+  column: number;
+  columns: number;
+}
+
+export interface Cell {
+  column: number;
+  count: number;
+  /** The worst. */
+  outcome: Outcome;
+  id: number;
+  slowest: number;
+}
+
+export interface Row {
+  resource: string;
+  total: number;
+  failed: number;
+  no_response: number;
+  blocked: number;
+  cells: Cell[];
+}
+
+export interface Trouble {
+  id: number;
+  at: number;
+  column: number;
+  row: number;
+  outcome: Outcome;
+  why: string;
+}
+
+export interface TimelineData {
+  columns: number;
+  stretches: Stretch[];
+  rows: Row[];
+  troubles: Trouble[];
+  together?: { at: number; id: number; column: number; columns: number; resources: number };
 }
 
 export interface Line {

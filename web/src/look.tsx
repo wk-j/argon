@@ -3,7 +3,7 @@ import { Icon } from "./ui";
 
 // The first of each is what applies when nothing was chosen. Themes are in themes.css; public/theme.js applies the choice on load.
 const looks = {
-  theme: ["paper", "slate", "moss", "plum", "contrast"],
+  theme: ["argon", "paper", "slate", "moss", "plum", "contrast"],
   mode: ["auto", "light", "dark"],
 };
 

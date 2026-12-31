@@ -169,11 +169,18 @@ exceptions. `/` names every project, each on a card with no more than its totals
 project. `/live` shows the requests of all projects as they happen, because what goes wrong now does not wait for the
 right page to be open.
 
-- **Project**: the endpoints and requests of all its sessions together, laid out like a session.
-- **Session**: what one task sent requests to, and how each endpoint did over time. An endpoint is a method and a path
-  with `{id}` for numbers, UUIDs and keys, so thousands of requests stay a short list. Choosing one shows its requests,
-  newest first, starting with those that failed; the agent's reason is the headline. The path is worked out when it is
-  asked for (`store.Route`), not stored.
+- **Session**, in three views. A **project** has the same three, of all its sessions together.
+  - **Story**: the session as one line. What is not answered as expected leaves the line and comes back when it is; what
+    never came back runs down to the button that copies it for the agent. Requests that passed in between are one item,
+    so thousands fit on a page. It answers what a person asks first: is anything still broken?
+  - **Timeline**: every resource on one clock, so what broke together stands in one column. Time in which nothing was
+    sent is left out. One button, or the arrow keys, goes from failure to failure.
+  - **Endpoints**: a method and a path with `{id}` for numbers, UUIDs and keys, how each did over time, and its requests,
+    newest first, starting with those that failed. The path is worked out when it is asked for (`store.Route`), not
+    stored. Search results are shown here.
+- **Turning point**: one question through all its tries, and the last try that worked next to the first that did not, or
+  the other way round. It says in a sentence what changed: the request, the check, the server's version, or none of
+  these, which leaves the server's code or data.
 - **Request**: headers, bodies, checks, timing, and the request as Hurl.
 - **Compare**: every try of the same request, and what changed between two of them.
 - **Live**: the last minute of every project. A request rises while it waits, on a logarithmic scale of the time to
@@ -184,12 +191,34 @@ right page to be open.
   itself; after that only the reader chooses. Pause stops the page, not the requests. When the connection is lost the
   page stands still, since a request may have been answered unseen.
 
+### Questions
+
+That something is fixed can only be said when argon knows which requests ask the same. `store/question.go` decides it
+when it is asked for: the same endpoint and environment, and either the same reason, or the same request with the same
+checks, or a replay. The URL alone would not do: `GET /me` is asked with a token and without one, and one passing says
+nothing about the other. A question is open when its last try did not pass, in whichever session that was. When a try
+passes only because its check was changed, the page says so instead of "Fixed".
+
+### Style
+
 The page has no boxes. It has three surfaces, each lighter than the one it lies on: the desk, a sheet, and what was
 opened on the sheet. A chosen row has a bold name and the colour of the surface it opened, and runs into it, so session,
 endpoint and requests read as one shape. The top bar is the top of the sheet, not a strip above it. On its left is where
 one can go from every page: the projects, and Live, whose dot also says whether the page is connected. On its right is
-what one can do: search, and choose a theme. Between them are the facts of the open session. How to install the CLI is
-on the page of the projects.
+what one can do: search, and choose a theme. Between them is the name of the open session, with a menu for what is known
+of it, pinning and deleting. How to install the CLI is on the page of the projects.
+
+Each resource of a project has a creature, so it is found in any list without reading. Its face shows how the resource
+did: awake, upset when the answer was wrong, asleep when there was none, looking away when argon did not send the
+request. The status or the result always stands beside it in words. A project keeps its creatures as long as it keeps its
+requests; the ninth resource and later ones come in other colours.
+
+Every line and shape says something: how long a coil is, how many requests passed; how many beads are on a line, how
+often it was tried; how tall a mark on the timeline is, how long the answer took. Each page has one large button, and the
+lines lead to it.
+
+The fonts are Bai Jamjuree Taper and M PLUS Code Taper, served by argon itself. `scripts/fonts.py` makes them: figures
+get equal widths, since a running timer would shake without them.
 
 The style is H in [ui/](ui/) with the sheet of J, the chosen rows of M, and less text: the page says each thing once,
 and in lists only what is out of the ordinary. The rest is in the title of a row and on the page of a request. No link is
@@ -202,8 +231,9 @@ long; then one fades into the other, and what is the same in both stands still. 
 immediate, and each is asked for again when the history changes. New requests appear in place, without a fade. The
 address and the scroll position change together with the page.
 
-There are five themes, each for light and dark: Paper, Slate, Moss, Plum and Contrast. The button beside the search
-chooses one, and light, dark or what the system says. The choice stays in the browser. A theme is a block of colours in
+There are six themes, each for light and dark: Argon, Paper, Slate, Moss, Plum and Contrast. Argon applies until another
+is chosen. The button beside the search chooses one, and light, dark or what the system says. The choice stays in the
+browser. A theme is a block of colours in
 `web/src/themes.css` and its name in `web/src/look.tsx`; it changes no layout. What passed, failed or got no response
 keeps its colour in all of them. Text needs a contrast of 4.5:1 on every surface, and 7:1 in Contrast.
 
@@ -211,10 +241,10 @@ The page can pin and delete sessions; it changes nothing else. Bodies are always
 strict content security policy. The server polls `PRAGMA data_version`, which also sees what other processes write,
 and tells the page to reload.
 
-The designs are in [ui/](ui/): D is the session page, A the request page and C the compare page. B was the first session
-page, which listed every request in order and did not hold up with thousands. A to C show an approval bar, which was
-dropped. The live page has the chart of S, in the style of the other pages: a page with colours and sizes of its own
-looked like another application.
+The designs are in [ui/](ui/): `session-1` to `session-3` are Story, Timeline and Turning point, D is the endpoints view, A
+the request page and C the compare page. B was the first session page, which listed every request in order and did not
+hold up with thousands. A to C show an approval bar, which was dropped. The live page has the chart of S, in the style of
+the other pages: a page with colours and sizes of its own looked like another application.
 
 ## Who may use a server
 

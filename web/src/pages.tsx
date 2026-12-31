@@ -1,9 +1,10 @@
 import { type ReactNode, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type Check, type Comparison, type Detail, type Endpoint, type Exchange, type Info, type Line, request, type Session, type Tally, type Try } from "./api";
+import { type Check, type Comparison, type Detail, type Endpoint, type Exchange, type Info, type Line, request, type Session, type Tally, type Try, type Used } from "./api";
+import { Face, Faces } from "./creatures";
 import { Endpoints, inWords, nameOf, problems } from "./endpoints";
-import { ago, bytes, count, dateTime, duration, forAgent, listForAgent, notable, plural, projectPath, result, tally, target, tones } from "./format";
+import { bytes, count, dateTime, duration, forAgent, lately, listForAgent, plural, projectPath, result, span, stillOpen, tally, target, tones } from "./format";
 import { navigate, Shown, useApi, useNow, useSearch } from "./hooks";
-import { BodyText, Checks, CopyButton, HeaderList, Icon, Link, Mark, Notice, Pill, ResultPill, Safe } from "./ui";
+import { BodyText, Checks, CopyButton, HeaderList, Icon, Link, Notice, Pill, ResultPill, Safe } from "./ui";
 
 interface SessionsProps {
   project: string;
@@ -15,6 +16,13 @@ interface SessionsProps {
   current?: number | "all";
 }
 
+/** What the sessions sent requests to, each once. */
+export function usedBy(sessions: Session[]): Used[] {
+  const all = new Map<string, Used>();
+  for (const s of [...sessions].sort((a, b) => a.id - b.id)) for (const r of s.resources) if (r.open || !all.has(r.name)) all.set(r.name, r);
+  return [...all.values()];
+}
+
 export function Sessions({ project, all, listed, current }: SessionsProps) {
   const now = useNow(30_000);
   const list = useRef<HTMLUListElement>(null);
@@ -23,24 +31,26 @@ export function Sessions({ project, all, listed, current }: SessionsProps) {
     // Nothing may be returned: scrollIntoView gives a promise in Chrome, which React would call as the effect's cleanup.
     list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
   }, [current]);
-  const row = (key: number | "all", to: string, title: string, counts: Tally & { last_at: number }, pinned = false) => {
-    const note = notable(counts);
+  const row = (key: number | "all", to: string, title: string, sessions: Session[], about: string) => {
+    const counts = { ...tally(sessions), last_at: Math.max(...sessions.map((s) => s.last_at)) };
     return (
       <li key={key}>
         <Link to={to} className="row" aria-current={key === current ? "page" : undefined} title={inWords(title, counts)}>
           <span className="row-title">
-            {pinned && <Icon name="pin" size={12} />}
+            {key !== "all" && sessions[0]!.pinned && <Icon name="pin" size={12} />}
             {title}
           </span>
-          <span className={`row-side ${note?.tone ?? ""}`}>{note?.text ?? ago(counts.last_at, now)}</span>
+          <span className="row-side fail">{stillOpen(sessions)}</span>
+          <span className="row-sub">{about}</span>
+          <Faces project={project} of={usedBy(sessions)} most={4} />
         </Link>
       </li>
     );
   };
   return (
     <ul ref={list}>
-      {all.length > 1 && row("all", projectPath(project), "All sessions", { ...tally(all), last_at: all[0]!.last_at })}
-      {listed.map((s) => row(s.id, `/session/${s.id}`, s.title, s, s.pinned))}
+      {all.length > 1 && row("all", projectPath(project), "All sessions", all, plural(all.length, "session"))}
+      {listed.map((s) => row(s.id, `/session/${s.id}`, s.title, [s], `${lately(s.last_at, now)}  ·  ${s.total === 1 ? "1 request" : span(s.last_at - s.started_at)}`))}
     </ul>
   );
 }
@@ -65,14 +75,18 @@ export function Projects({ sessions, query, install }: { sessions: Session[]; qu
         {[...projects].map(([name, list]) => {
           const all = { ...tally(list), last_at: list[0]!.last_at };
           const words = inWords(`${name}, ${plural(list.length, "session")}`, all);
-          const note = notable(all);
+          const open = stillOpen(list);
           return (
             <li key={name}>
               <Link to={projectPath(name)} className="project" aria-label={words} title={words}>
                 <strong>{name}</strong>
-                <span>{ago(all.last_at, now)}</span>
-                <span>{plural(all.total, "request")}</span>
-                {note && <strong className={note.tone}>{note.text}</strong>}
+                {open && <strong className="fail">{open}</strong>}
+                <span>
+                  {lately(all.last_at, now)}
+                  {"  ·  "}
+                  {plural(all.total, "request")}
+                </span>
+                <Faces project={name} of={usedBy(list)} most={5} size={30} />
               </Link>
             </li>
           );
@@ -132,17 +146,8 @@ function Failure({ error }: { error: Error }) {
 const pageSize = 100;
 const maxShown = 10_000; // the server gives no more
 
-/** One project: what all its sessions sent requests to. The list of sessions names it, so it has no head. */
-export function ProjectPage({ project, sessions, query }: { project: string; sessions: Session[]; query: string }) {
-  return <Breakdown project={project} envs={[...new Set(sessions.flatMap((s) => s.envs))]} query={query} />;
-}
-
-export function SessionPage({ session, query }: { session: Session; query: string }) {
-  return <Breakdown project={session.project} session={session} envs={session.envs} query={query} />;
-}
-
-/** What the top bar says of the open session, and what can be done with it. */
-export function SessionHead({ session }: { session: Session }) {
+/** What is known of the open session, and what can be done with it. */
+export function SessionMenu({ session }: { session: Session }) {
   const [actionError, setActionError] = useState("");
   const act = (path: string, init: RequestInit) => {
     setActionError("");
@@ -151,49 +156,61 @@ export function SessionHead({ session }: { session: Session }) {
       throw e;
     });
   };
+  const facts = [
+    ["Sent by", [session.agent, session.machine].filter(Boolean).join(" on ")],
+    ["To", session.envs.join(", ")],
+    ["From", dateTime(session.started_at)],
+    ["Until", dateTime(session.last_at)],
+    ["Requests", count(session.total)],
+    ...problems.filter(([key]) => session[key]).map(([key, label]) => [label, count(session[key])]),
+  ];
   return (
-    <div className="session-head">
-      <h1>{session.title}</h1>
-      <p className="facts">
-        {[
-          session.agent,
-          session.machine,
-          session.envs.join(", "),
-          `${dateTime(session.started_at)}${session.total > 1 ? `, for ${duration(session.last_at - session.started_at)}` : ""}`,
-        ]
-          .filter(Boolean)
-          .join("  ·  ")}
-      </p>
-      <button
-        type="button"
-        aria-pressed={session.pinned}
-        title="Pinned sessions are never deleted by age"
-        onClick={() =>
-          void act(`/api/sessions/${session.id}/pin`, { method: "POST", body: JSON.stringify({ pinned: !session.pinned }) }).catch(
-            () => {},
-          )
-        }
-      >
-        {session.pinned ? "Unpin" : "Pin"}
+    <>
+      <button type="button" className="icon-button" title="About this session" aria-label="About this session" popoverTarget="about">
+        <Icon name="more" size={16} />
       </button>
-      <button
-        type="button"
-        onClick={() => {
-          if (!confirm(`Delete “${session.title}” and its ${plural(session.total, "request")}? This cannot be undone.`)) return;
-          act(`/api/sessions/${session.id}`, { method: "DELETE" }).then(
-            () => navigate(projectPath(session.project)),
-            () => {},
-          );
-        }}
-      >
-        Delete
-      </button>
-      {actionError && (
-        <p className="error" role="alert">
-          {actionError}
+      <div id="about" popover="auto">
+        <dl>
+          {facts.map(([name, value]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p>
+          <button
+            type="button"
+            aria-pressed={session.pinned}
+            title="Pinned sessions are never deleted by age"
+            onClick={() =>
+              void act(`/api/sessions/${session.id}/pin`, { method: "POST", body: JSON.stringify({ pinned: !session.pinned }) }).catch(
+                () => {},
+              )
+            }
+          >
+            {session.pinned ? "Unpin" : "Pin"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (!confirm(`Delete “${session.title}” and its ${plural(session.total, "request")}? This cannot be undone.`)) return;
+              act(`/api/sessions/${session.id}`, { method: "DELETE" }).then(
+                () => navigate(projectPath(session.project)),
+                () => {},
+              );
+            }}
+          >
+            Delete
+          </button>
         </p>
-      )}
-    </div>
+        {actionError && (
+          <p className="error" role="alert">
+            {actionError}
+          </p>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -205,11 +222,10 @@ interface Scope {
   query: string;
 }
 
-const scopeQuery = ({ project, session, query }: Scope): Record<string, string> =>
-  session ? { session: String(session.id), q: query } : { project, q: query };
+const scopeQuery = ({ project, session, query }: Scope): Record<string, string> => ({ project, ...(session && { session: String(session.id) }), q: query });
 
 /** The endpoints of a session or project, and the requests to the chosen one. */
-function Breakdown(scope: Scope) {
+export function EndpointsPage(scope: Scope) {
   const { data: endpoints, error } = useApi<Endpoint[]>(`/api/endpoints?${new URLSearchParams(scopeQuery(scope))}`);
   const name = useSearch().get("endpoint");
   const picked = endpoints?.length === 1 ? endpoints[0] : endpoints?.find((e) => nameOf(e) === name);
@@ -217,7 +233,7 @@ function Breakdown(scope: Scope) {
   if (endpoints.length === 0) return <Notice title={scope.query ? `Nothing here matches “${scope.query}”` : "No requests here"} />;
   return (
     <div className="by-endpoint" data-picked={picked ? "" : undefined}>
-      <Endpoints list={endpoints} picked={picked} searching={scope.query !== ""} />
+      <Endpoints project={scope.project} list={endpoints} picked={picked} searching={scope.query !== ""} />
       <Requests key={picked && nameOf(picked)} scope={scope} endpoint={picked} counts={picked ?? tally(endpoints)} among={endpoints.length} />
     </div>
   );
@@ -248,7 +264,7 @@ function Requests({ scope, endpoint, counts, among }: RequestsProps) {
         // Beside the list, the chosen row says this.
         <header className="alone-head">
           {among > 1 && (
-            <Link to={path} className="go back">
+            <Link to={`${path}?view=endpoints`} className="go back">
               <Icon name="chevron" />
               All {among} endpoints
             </Link>
@@ -282,13 +298,13 @@ function Requests({ scope, endpoint, counts, among }: RequestsProps) {
           </CopyButton>
         </div>
       )}
-      <Story key={chosen} scope={scope} endpoint={endpoint} outcome={chosen} />
+      <Steps key={chosen} scope={scope} endpoint={endpoint} outcome={chosen} />
     </section>
   );
 }
 
 /** The requests with one outcome, or "all". More of them load as the end comes near. */
-function Story({ scope, endpoint, outcome }: { scope: Scope; endpoint?: Endpoint; outcome: string }) {
+function Steps({ scope, endpoint, outcome }: { scope: Scope; endpoint?: Endpoint; outcome: string }) {
   const [pages, setPages] = useState(1);
   const filter = new URLSearchParams({ ...scopeQuery(scope), limit: String(pages * pageSize) });
   if (endpoint) {
@@ -301,7 +317,7 @@ function Story({ scope, endpoint, outcome }: { scope: Scope; endpoint?: Endpoint
   if (!list) return <Failure error={error} />;
   return (
     <>
-      <ol className="story">
+      <ol className="steps-list">
         {list.exchanges.map((e, i) => (
           <Step
             key={e.id}
@@ -373,7 +389,7 @@ function Step({ exchange: e, openAtFirst, showEnv, showSession, route }: StepPro
   return (
     <li className="step">
       <button type="button" className="step-head" aria-expanded={open} onClick={() => startTransition(() => setChoice(!open))}>
-        <Mark outcome={e.outcome} />
+        <Face project={e.project} resource={e.resource} outcome={e.outcome} size={28} />
         <span className="step-main">
           <strong>{e.why}</strong>
           <span className="step-sub">
@@ -452,11 +468,18 @@ export function StepBody({ id }: { id: number }) {
             #{e.id}
             {e.state !== "blocked" && e.outcome !== "sending" && `, ${duration(e.duration_ms)}`}
           </span>
-          {other && (
-            <Link to={comparePath(e, other)} className="go">
-              Compare with #{other.id}
+          {turned(e) ? (
+            <Link to={`/turn/${e.id}`} className="go">
+              Turning point
               <Icon name="chevron" />
             </Link>
+          ) : (
+            other && (
+              <Link to={comparePath(e, other)} className="go">
+                Compare with #{other.id}
+                <Icon name="chevron" />
+              </Link>
+            )
           )}
           <Link to={`/request/${e.id}`} className="go">
             Details
@@ -467,6 +490,9 @@ export function StepBody({ id }: { id: number }) {
     </div>
   );
 }
+
+/** Whether what it asks was answered as expected at one time, and not at another. */
+const turned = (e: Detail) => e.tries.some((t) => t.outcome === "passed") && e.tries.some((t) => t.outcome !== "passed");
 
 /** The try to compare with: the next one after a failure, otherwise the one before. */
 function neighbour(e: Detail): Try | undefined {
@@ -490,7 +516,7 @@ export function RequestPage({ id }: { id: number }) {
           {siblings?.exchanges.map((x) => (
             <li key={x.id}>
               <Link to={`/request/${x.id}`} className="row with-mark" aria-current={x.id === id ? "page" : undefined}>
-                <Mark outcome={x.outcome} />
+                <Face project={x.project} resource={x.resource} outcome={x.outcome} size={28} />
                 <span className="row-title">{x.why}</span>
                 <strong className={`row-side ${tones[x.outcome]}`}>{result(x)}</strong>
                 <code className="row-sub">
@@ -567,11 +593,18 @@ export function RequestPage({ id }: { id: number }) {
             </div>
           </details>
         )}
-        {other && (
-          <footer className="part">
-            <Link className="button" to={comparePath(e, other)}>
-              Compare with {other.id > e.id ? "the next try" : "the try before"}, {result(other)}
-            </Link>
+        {(other || turned(e)) && (
+          <footer className="part actions">
+            {turned(e) && (
+              <Link className="button" to={`/turn/${id}`}>
+                Where it turned
+              </Link>
+            )}
+            {other && (
+              <Link className="button" to={comparePath(e, other)}>
+                Compare with {other.id > e.id ? "the next try" : "the try before"}, {result(other)}
+              </Link>
+            )}
           </footer>
         )}
       </article>
@@ -642,7 +675,7 @@ export function ComparePage({ a, b }: { a: number; b: number }) {
             return (
               <li key={t.id}>
                 <Link to={t.id === b ? `/request/${b}` : comparePath(t, { id: b })} className="row with-mark" aria-current={shown ? "true" : undefined}>
-                  <Mark outcome={t.outcome} />
+                  <Face project={data.b.project} resource={data.b.resource} outcome={t.outcome} size={28} />
                   <span className="row-title">#{t.id}</span>
                   <strong className={`row-side ${tones[t.outcome]}`}>{result(t)}</strong>
                   <span className="row-sub">{dateTime(t.created_at)}</span>

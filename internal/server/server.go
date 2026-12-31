@@ -76,6 +76,8 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("GET /api/sessions", s.sessions)
 	mux.HandleFunc("POST /api/sessions/{id}/pin", s.pin)
 	mux.HandleFunc("DELETE /api/sessions/{id}", s.deleteSession)
+	mux.HandleFunc("GET /api/story", s.story)
+	mux.HandleFunc("GET /api/timeline", s.timeline)
 	mux.HandleFunc("GET /api/endpoints", s.endpoints)
 	mux.HandleFunc("GET /api/exchanges", s.exchanges)
 	mux.HandleFunc("POST /api/exchanges", s.begin)
@@ -245,6 +247,9 @@ func (s *server) page(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the web UI is not built into this argon; run `make`", http.StatusNotFound)
 		return
 	}
+	if strings.HasPrefix(name, "assets/") { // their names change with what is in them
+		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	}
 	http.ServeFileFS(w, r, s.Files, name)
 }
 
@@ -283,10 +288,32 @@ func (s *server) sessions(w http.ResponseWriter, r *http.Request) {
 	reply(w, list, err)
 }
 
+// scoped rejects a request that does not say which project it is about, or of
+// which session of it.
+func scoped(w http.ResponseWriter, f store.Filter) bool {
+	if f.Project == "" {
+		fail(w, http.StatusBadRequest, "project is missing; projects are never counted together")
+	}
+	return f.Project != ""
+}
+
+func (s *server) story(w http.ResponseWriter, r *http.Request) {
+	if f := filter(r.URL.Query()); scoped(w, f) {
+		story, err := s.Store.Story(f.Project, f.SessionID)
+		reply(w, story, err)
+	}
+}
+
+func (s *server) timeline(w http.ResponseWriter, r *http.Request) {
+	if f := filter(r.URL.Query()); scoped(w, f) {
+		timeline, err := s.Store.Timeline(f.Project, f.SessionID)
+		reply(w, timeline, err)
+	}
+}
+
 func (s *server) endpoints(w http.ResponseWriter, r *http.Request) {
 	f := filter(r.URL.Query())
-	if f.Project == "" && f.SessionID == 0 {
-		fail(w, http.StatusBadRequest, "project or session is missing; projects are never counted together")
+	if !scoped(w, f) {
 		return
 	}
 	list, err := s.Store.Endpoints(f)
@@ -322,6 +349,8 @@ func filter(q url.Values) store.Filter {
 	}
 	f.Within, _ = time.ParseDuration(q.Get("within"))
 	f.SessionID, _ = strconv.ParseInt(q.Get("session"), 10, 64)
+	f.From, _ = strconv.ParseInt(q.Get("from"), 10, 64)
+	f.To, _ = strconv.ParseInt(q.Get("to"), 10, 64)
 	if o := q.Get("outcome"); o != "" {
 		f.Outcome = strings.Split(o, ",")
 	}
@@ -372,9 +401,9 @@ func (s *server) exchange(w http.ResponseWriter, r *http.Request) {
 	}
 	var out struct {
 		*store.Exchange
-		RequestBody  *body  `json:"request_body"`
-		ResponseBody *body  `json:"response_body"`
-		Tries        []*try `json:"tries"`
+		RequestBody  *body       `json:"request_body"`
+		ResponseBody *body       `json:"response_body"`
+		Tries        []store.Try `json:"tries"` // of the question it asks
 	}
 	var err error
 	if out.Exchange, err = s.Store.Exchange(id); err != nil {
@@ -382,25 +411,10 @@ func (s *server) exchange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var err1, err2, err3 error
-	var tries []*store.Exchange
 	out.RequestBody, err1 = s.inline(out.RequestHash, out.RequestSize)
 	out.ResponseBody, err2 = s.inline(out.ResponseHash, out.ResponseSize)
-	tries, err3 = s.Store.Tries(out.Exchange, 50)
-	for _, t := range tries {
-		out.Tries = append(out.Tries, &try{t.ID, t.Outcome, t.Status, t.CreatedAt, t.DurationMS, t.Why, t.Session})
-	}
+	out.Tries, err3 = s.Store.Tries(out.Exchange)
 	reply(w, out, errors.Join(err1, err2, err3))
-}
-
-// try is another request to the same method and URL.
-type try struct {
-	ID         int64  `json:"id"`
-	Outcome    string `json:"outcome"`
-	Status     int    `json:"status"`
-	CreatedAt  int64  `json:"created_at"`
-	DurationMS int64  `json:"duration_ms"`
-	Why        string `json:"why"`
-	Session    string `json:"session"`
 }
 
 func (s *server) compare(w http.ResponseWriter, r *http.Request) {

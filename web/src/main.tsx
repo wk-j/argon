@@ -1,14 +1,20 @@
-import { StrictMode, Suspense, useState, ViewTransition } from "react";
+import { StrictMode, Suspense, useMemo, useState, ViewTransition } from "react";
 import { createRoot } from "react-dom/client";
 import { type Exchange, type Info, type Session, takeToken } from "./api";
+import { CastContext, castOf, Creatures } from "./creatures";
 import { plural, projectPath } from "./format";
 import { ask, type Connection, followLinks, type Place, Shown, useApi, useArrival, useLive, usePlace } from "./hooks";
 import { LivePage } from "./live";
 import { LookMenu } from "./look";
-import { ComparePage, InstallPage, ProjectPage, Projects, RequestPage, SessionHead, SessionPage, Sessions } from "./pages";
+import { ComparePage, EndpointsPage, InstallPage, Projects, RequestPage, SessionMenu, Sessions, usedBy } from "./pages";
+import { StoryPage } from "./story";
+import { TimelinePage } from "./timeline";
+import { TurnPage } from "./turn";
 import { Icon, Link, Loading, Notice, SearchBox } from "./ui";
+import "./fonts.css";
 import "./themes.css";
 import "./styles.css";
+import "./pages.css";
 
 type Route =
   | { page: "home" }
@@ -17,6 +23,7 @@ type Route =
   | { page: "project"; name: string }
   | { page: "session"; id: number }
   | { page: "request"; id: number }
+  | { page: "turn"; id: number }
   | { page: "compare"; a: number; b: number }
   | { page: "unknown" };
 
@@ -24,8 +31,8 @@ function parse(path: string): Route {
   if (path === "/") return { page: "home" };
   if (path === "/install") return { page: "install" };
   if (path === "/live") return { page: "live" };
-  const one = /^\/(session|request)\/(\d+)$/.exec(path);
-  if (one) return { page: one[1] as "session" | "request", id: Number(one[2]) };
+  const one = /^\/(session|request|turn)\/(\d+)$/.exec(path);
+  if (one) return { page: one[1] as "session" | "request" | "turn", id: Number(one[2]) };
   const two = /^\/compare\/(\d+)\/(\d+)$/.exec(path);
   if (two) return { page: "compare", a: Number(two[1]), b: Number(two[2]) };
   const project = /^\/project\/([^/]+)$/.exec(path);
@@ -33,6 +40,19 @@ function parse(path: string): Route {
     if (project) return { page: "project", name: decodeURIComponent(project[1]!) };
   } catch {} // a stray % in a typed address
   return { page: "unknown" };
+}
+
+/** The ways to look at a session or project. The first is shown unless the address says otherwise. */
+const views = [
+  ["story", "Story"],
+  ["timeline", "Timeline"],
+  ["endpoints", "Endpoints"],
+] as const;
+
+function viewOf(search: string): (typeof views)[number][0] {
+  const about = new URLSearchParams(search);
+  if (about.has("endpoint") || about.has("result")) return "endpoints";
+  return views.find(([key]) => key === about.get("view"))?.[0] ?? "story";
 }
 
 function App() {
@@ -58,6 +78,7 @@ function App() {
       {/* A page fades in over the one before it. New requests appear on it without that. */}
       <ViewTransition default={arriving ? "auto" : "none"}>
         <div className="app" aria-busy={pending}>
+          <Creatures />
           <Suspense fallback={<Loading />}>
             <Shell place={place} query={query} onQuery={setQuery} connection={connection} />
           </Suspense>
@@ -70,7 +91,7 @@ function App() {
 function Shell(props: { place: Place; query: string; onQuery: (q: string) => void; connection: Connection }) {
   const { place, query, onQuery, connection } = props;
   const route = parse(place.path);
-  const about = route.page === "request" ? route.id : route.page === "compare" ? route.b : undefined;
+  const about = route.page === "request" || route.page === "turn" ? route.id : route.page === "compare" ? route.b : undefined;
   const aboutPath = about ? `/api/exchanges/${about}` : null;
   // All at once: each useApi waits for its answer before the next one asks.
   for (const path of ["/api/sessions", "/api/info", aboutPath]) if (path) ask(path);
@@ -79,6 +100,7 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   const { data: matches } = useApi<Session[]>(query ? `/api/sessions?q=${encodeURIComponent(query)}` : null);
   const { data: exchange } = useApi<Exchange>(aboutPath);
   useArrival(place);
+  const cast = useMemo(() => castOf(all ?? []), [all]);
 
   const sessionId = route.page === "session" ? route.id : exchange?.session_id;
   const session = all?.find((s) => s.id === sessionId);
@@ -89,9 +111,12 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   const project = route.page === "project" ? route.name : page === "project" ? projects[0] : session?.project;
   const own = all?.filter((s) => s.project === project) ?? [];
   const listed = query ? matches?.filter((s) => s.project === project) : own;
-  const inProject = page === "project" || page === "session" || page === "request" || page === "compare";
+  const inProject = page === "project" || page === "session" || about !== undefined;
   const single = page === "project" && own.length === 1 ? own[0] : undefined; // a project of one session is that session
   const open = route.page === "session" ? session : single;
+  // What was searched for is a list of requests, so it is shown as one.
+  const view = query ? "endpoints" : viewOf(place.search);
+  const viewed = project !== undefined && own.length > 0 && (open !== undefined || page === "project");
   const install = info?.install && route.page === "home" && (
     <Link to="/install" className="go">
       Install the CLI
@@ -103,15 +128,19 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   if (route.page === "unknown") content = <Notice title="There is no such page" />;
   else if (route.page === "install") content = <InstallPage info={info} />;
   else if (route.page === "request") content = <RequestPage id={route.id} />;
+  else if (route.page === "turn") content = <TurnPage key={route.id} id={route.id} />;
   else if (route.page === "compare") content = <ComparePage a={route.a} b={route.b} />;
   else if (!all) content = <Notice title={error.message} />;
   else if (all.length === 0) content = <InstallPage info={info} first />;
   else if (route.page === "live") content = <LivePage key={query} query={query} connection={connection} lastAt={all[0]!.last_at} />;
   else if (page === "home") content = <Projects sessions={(query && matches) || all} query={query} install={install} />;
-  else if (single) content = <SessionPage key={`${single.id} ${query}`} session={single} query={query} />;
-  else if (project && own.length > 0 && page === "project") content = <ProjectPage key={`${project} ${query}`} project={project} sessions={own} query={query} />;
-  else if (session) content = <SessionPage key={`${session.id} ${query}`} session={session} query={query} />;
-  else
+  else if (viewed) {
+    const about = open ? [open] : own;
+    const key = `${open?.id ?? project} ${query}`;
+    if (view === "story") content = <StoryPage key={key} project={project} session={open} used={usedBy(about)} />;
+    else if (view === "timeline") content = <TimelinePage key={key} project={project} session={open} />;
+    else content = <EndpointsPage key={key} project={project} session={open} envs={[...new Set(about.flatMap((s) => s.envs))]} query={query} />;
+  } else
     content = (
       <Notice title={page === "project" ? `Nothing is recorded for project “${project}”` : "This session is no longer in the history"}>
         <Link to="/" className="go back">
@@ -122,7 +151,7 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
     );
 
   return (
-    <>
+    <CastContext value={cast}>
       <header className="top">
         <div className="places">
           <Link to="/" className="brand">
@@ -135,17 +164,42 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
           </Link>
         </div>
         <div className="bar">
-          {session && (
-            <nav aria-label="Breadcrumb">
-              <Link to={projectPath(session.project)}>{session.project}</Link>
-              {route.page !== "session" && <Link to={`/session/${session.id}`}>{session.title}</Link>}
-            </nav>
+          {viewed ? (
+            <div className="head">
+              <h1 title={open?.title}>{open?.title ?? "All sessions"}</h1>
+              {open && <SessionMenu key={open.id} session={open} />}
+            </div>
+          ) : (
+            session && (
+              <Link to={`/session/${session.id}`} className="go back">
+                <Icon name="chevron" />
+                <span>{session.title}</span>
+              </Link>
+            )
           )}
-          {open && <SessionHead key={open.id} session={open} />}
           {page === "project" && install}
           <SearchBox value={query} onChange={onQuery} />
           <LookMenu />
         </div>
+        {viewed && (
+          <nav className="views" aria-label="Views">
+            {open && !single && (
+              // Where there is room, the list of sessions is beside the page.
+              <Link to={projectPath(open.project)} className="up">
+                {open.project}
+              </Link>
+            )}
+            {query ? (
+              <span>Requests that match “{query}”</span>
+            ) : (
+              views.map(([key, label], i) => (
+                <Link key={key} to={i ? `${place.path}?view=${key}` : place.path} aria-current={key === view ? "page" : undefined}>
+                  {label}
+                </Link>
+              ))
+            )}
+          </nav>
+        )}
       </header>
       <main className="layout" data-page={page}>
         {all && all.length > 0 && inProject && (
@@ -157,7 +211,7 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
         )}
         <div className="content">{content}</div>
       </main>
-    </>
+    </CastContext>
   );
 }
 

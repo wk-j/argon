@@ -1,4 +1,4 @@
-import { createContext, startTransition, use, useContext, useEffect, useLayoutEffect, useReducer, useState, useTransition } from "react";
+import { createContext, startTransition, use, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState, useTransition } from "react";
 import { ApiError, get, watch } from "./api";
 
 export type Connection = "connecting" | "live" | "offline";
@@ -69,6 +69,8 @@ type Loaded<T> = { data: T; error?: Error } | { data?: undefined; error: Error }
 class Answer {
   loaded?: Loaded<unknown>;
   loading?: Promise<void>;
+  /** Settles when there is a first answer, good or bad. */
+  readonly first: Promise<void>;
   /** The history changed since it was asked for. */
   stale = false;
   /** Shows a newer answer, for each component that uses this one. */
@@ -76,6 +78,7 @@ class Answer {
 
   constructor(readonly path: string) {
     this.load();
+    this.first = this.loading!;
   }
 
   load() {
@@ -90,6 +93,7 @@ class Answer {
       .then((loaded) => {
         this.loaded = loaded;
         this.loading = undefined;
+        Object.assign(this.first, { status: "fulfilled", value: undefined }); // React goes by this, and does not wait then
         for (const show of this.users) show();
         if (this.stale && this.users.size > 0) this.load();
       });
@@ -128,6 +132,8 @@ export function useApi<T>(path: string): Loaded<T>;
 export function useApi<T>(path: string | null): Loaded<T> | { data?: undefined; error?: undefined };
 export function useApi(path: string | null) {
   const answer = path === null ? undefined : ask(path);
+  // Also when the answer is there: React renders a component that waited once more, and must find the same calls in it.
+  if (answer) use(answer.first);
   const loaded = answer?.loaded;
   const [, count] = useReducer((n: number) => n + 1, 0);
   // Before anything else can happen: an effect would wait until the page has faded in, and tidy() could come first.
@@ -142,7 +148,6 @@ export function useApi(path: string | null) {
       answer.users.delete(show);
     };
   }, [answer]);
-  if (answer && !loaded) use(answer.loading!);
   return loaded ?? {};
 }
 
@@ -239,6 +244,28 @@ export function useArrival(place: Place) {
 }
 
 export const useSearch = () => new URLSearchParams(useContext(Shown).search);
+
+/**
+ * Measures an element before the page is painted, and again when it or a child changes its size. For lines between
+ * things that are laid out by the browser.
+ */
+export function useMeasure<E extends Element, M>(measure: (element: E) => M, empty: M, deps: unknown[]) {
+  const ref = useRef<E>(null);
+  const [value, setValue] = useState(empty);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const run = () => {
+      const now = measure(element);
+      setValue((before) => (JSON.stringify(before) === JSON.stringify(now) ? before : now));
+    };
+    run();
+    const observer = new ResizeObserver(run);
+    for (const e of [element, ...element.children]) observer.observe(e);
+    return () => observer.disconnect();
+  }, deps);
+  return [ref, value] as const;
+}
 
 /** The current time, updated every ms milliseconds. */
 export function useNow(ms: number) {

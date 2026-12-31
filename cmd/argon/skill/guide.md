@@ -45,7 +45,8 @@ argon replay 138 --why "is the quantity check fixed?"
 argon diff 138 142                 # what changed
 ```
 
-After a fix, `replay` the failed request rather than writing it again: the user then sees both side by side.
+After a fix, `replay` the failed request, or send it with the same `--why`: the user then sees that it is fixed. Until
+one passes, it is shown as still open.
 
 ## Hurl files
 

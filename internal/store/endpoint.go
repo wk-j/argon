@@ -87,6 +87,7 @@ const (
 type Endpoint struct {
 	Method       string `json:"method"`
 	Route        string `json:"route"`
+	Resource     string `json:"resource"`
 	Total        int    `json:"total"`
 	Passed       int    `json:"passed"`
 	Failed       int    `json:"failed"`
@@ -125,7 +126,7 @@ func (s *Store) Endpoints(f Filter) ([]*Endpoint, error) {
 		name := [2]string{method, Route(url)}
 		e := byName[name]
 		if e == nil {
-			e = &Endpoint{Method: name[0], Route: name[1], Trend: make([]int, trendParts)}
+			e = &Endpoint{Method: name[0], Route: name[1], Resource: Resource(name[1]), Trend: make([]int, trendParts)}
 			byName[name] = e
 			list = append(list, e)
 		}

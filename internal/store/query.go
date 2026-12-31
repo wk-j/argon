@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -35,6 +36,7 @@ type Exchange struct {
 	Why             string  `json:"why"`
 	Method          string  `json:"method"`
 	URL             string  `json:"url"`
+	Resource        string  `json:"resource"`
 	Hurl            string  `json:"hurl,omitempty"`
 	RequestHeaders  Headers `json:"request_headers,omitempty"`
 	RequestHash     string  `json:"request_hash,omitempty"`
@@ -74,6 +76,7 @@ func (s *Store) exchanges(query string, args ...any) ([]*Exchange, error) {
 		if err := errors.Join(json.Unmarshal([]byte(reqHeaders), &e.RequestHeaders), json.Unmarshal([]byte(resHeaders), &e.ResponseHeaders)); err != nil {
 			return nil, err
 		}
+		e.Resource = Resource(Route(e.URL))
 		list = append(list, e)
 	}
 	if err := rows.Err(); err != nil {
@@ -93,7 +96,7 @@ func (s *Store) addChecks(list []*Exchange) error {
 		byID[e.ID], args[i] = e, e.ID
 	}
 	rows, err := s.db.Query(`SELECT exchange_id, kind, expression, expected, actual, passed FROM checks
-		WHERE exchange_id IN (?`+strings.Repeat(",?", len(list)-1)+`) ORDER BY exchange_id, position`, args...)
+		WHERE exchange_id IN (`+placeholders(len(list))+`) ORDER BY exchange_id, position`, args...)
 	if err != nil {
 		return err
 	}
@@ -128,6 +131,7 @@ type Filter struct {
 	Method    string
 	Route     string // as Route gives it
 	Outcome   []string
+	From, To  int64 // the first and last ID
 	Host      string
 	Text      string // in the URL, reason or a body
 	Since     time.Time
@@ -165,7 +169,13 @@ func (f Filter) where() (string, []any) {
 		for i, o := range f.Outcome {
 			values[i] = o
 		}
-		add(outcome+" IN (?"+strings.Repeat(",?", len(f.Outcome)-1)+")", values...)
+		add(outcome+" IN ("+placeholders(len(values))+")", values...)
+	}
+	if f.From != 0 {
+		add("e.id >= ?", f.From)
+	}
+	if f.To != 0 {
+		add("e.id <= ?", f.To)
 	}
 	if f.Host != "" {
 		add("e.host = ?", f.Host)
@@ -190,15 +200,6 @@ func (f Filter) where() (string, []any) {
 func (s *Store) Exchanges(f Filter) ([]*Exchange, error) {
 	where, args := f.where()
 	return s.exchanges("SELECT "+columns+from+" WHERE "+where+" ORDER BY e.id DESC LIMIT ?", append(args, f.Limit)...)
-}
-
-// Tries lists requests with the same method and URL in the same project,
-// oldest first.
-func (s *Store) Tries(e *Exchange, limit int) ([]*Exchange, error) {
-	list, err := s.exchanges(`SELECT `+columns+from+` WHERE e.method = ? AND e.url = ? AND s.project = ?
-		ORDER BY e.id DESC LIMIT ?`, e.Method, e.URL, e.Project, limit)
-	slices.Reverse(list)
-	return list, err
 }
 
 func (s *Store) Body(hash string) ([]byte, error) {
@@ -230,6 +231,15 @@ type Session struct {
 	NoResponse int      `json:"no_response"`
 	Blocked    int      `json:"blocked"`
 	Sending    int      `json:"sending"`
+	// Open counts the questions last asked here that are not answered as expected.
+	Open      int     `json:"open"`
+	Resources []*Used `json:"resources"` // in order of first use
+}
+
+// Used is a resource that a session sent requests to.
+type Used struct {
+	Name string `json:"name"`
+	Open string `json:"open,omitempty"` // the worst outcome of its open questions
 }
 
 // Sessions lists sessions, most recently used first. text keeps those whose
@@ -241,26 +251,73 @@ func (s *Store) Sessions(text string) ([]*Session, error) {
 		where = `(s.title LIKE ? ESCAPE '\' OR s.project LIKE ? ESCAPE '\' OR EXISTS (SELECT 1 FROM exchanges e WHERE e.session_id = s.id AND ` + textMatch + `))`
 		args = []any{q, q, q, q, q}
 	}
-	rows, err := s.db.Query(`SELECT s.id, s.project, s.machine, s.directory, s.title, s.agent, s.pinned,
-		COALESCE(MIN(x.created_at), s.created_at), COALESCE(MAX(x.created_at), s.created_at), COALESCE(GROUP_CONCAT(DISTINCT x.env), ''),
-		COUNT(x.id), COUNT(CASE x.outcome WHEN 'passed' THEN 1 END), COUNT(CASE x.outcome WHEN 'failed' THEN 1 END),
-		COUNT(CASE x.outcome WHEN 'no_response' THEN 1 END), COUNT(CASE x.outcome WHEN 'blocked' THEN 1 END), COUNT(CASE x.outcome WHEN 'sending' THEN 1 END)
-		FROM sessions s LEFT JOIN (SELECT e.id, e.session_id, e.created_at, e.env, `+outcome+` AS outcome FROM exchanges e) x ON x.session_id = s.id
-		WHERE `+where+` GROUP BY s.id ORDER BY 9 DESC, s.id DESC`, args...)
+	rows, err := s.db.Query(`SELECT s.id, s.project, s.machine, s.directory, s.title, s.agent, s.pinned, s.created_at FROM sessions s WHERE `+where, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	list := []*Session{}
+	list, byID := []*Session{}, map[int64]*Session{}
 	for rows.Next() {
-		x := &Session{}
-		var envs string
-		if err := rows.Scan(&x.ID, &x.Project, &x.Machine, &x.Directory, &x.Title, &x.Agent, &x.Pinned, &x.StartedAt, &x.LastAt, &envs,
-			&x.Total, &x.Passed, &x.Failed, &x.NoResponse, &x.Blocked, &x.Sending); err != nil {
+		x := &Session{Envs: []string{}, Resources: []*Used{}}
+		if err := rows.Scan(&x.ID, &x.Project, &x.Machine, &x.Directory, &x.Title, &x.Agent, &x.Pinned, &x.StartedAt); err != nil {
 			return nil, err
 		}
-		x.Envs = strings.FieldsFunc(envs, func(r rune) bool { return r == ',' })
-		list = append(list, x)
+		x.LastAt = x.StartedAt
+		list, byID[x.ID] = append(list, x), x
 	}
-	return list, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+
+	all, err := s.attempts("1")
+	if err != nil {
+		return nil, err
+	}
+	type use struct {
+		session  *Session
+		resource string
+	}
+	used := map[use]*Used{}
+	for _, a := range all {
+		x := byID[a.session.id]
+		if x == nil {
+			continue
+		}
+		if x.Total == 0 {
+			x.StartedAt, x.LastAt = a.at, a.at
+		}
+		x.Total++
+		x.StartedAt, x.LastAt = min(x.StartedAt, a.at), max(x.LastAt, a.at)
+		if !slices.Contains(x.Envs, a.place.env) {
+			x.Envs = append(x.Envs, a.place.env)
+		}
+		r := used[use{x, a.place.resource}]
+		if r == nil {
+			r = &Used{Name: a.place.resource}
+			used[use{x, a.place.resource}] = r
+			x.Resources = append(x.Resources, r)
+		}
+		switch a.outcome {
+		case "passed":
+			x.Passed++
+		case "failed":
+			x.Failed++
+		case "no_response":
+			x.NoResponse++
+		case "blocked":
+			x.Blocked++
+		case "sending":
+			x.Sending++
+			continue
+		}
+		if !a.passed() && a == a.question.last() {
+			x.Open++
+			if severity[a.outcome] > severity[r.Open] {
+				r.Open = a.outcome
+			}
+		}
+	}
+	slices.SortFunc(list, func(a, b *Session) int { return cmp.Or(cmp.Compare(b.LastAt, a.LastAt), cmp.Compare(b.ID, a.ID)) })
+	return list, nil
 }
