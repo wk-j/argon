@@ -141,7 +141,6 @@ export function Creatures() {
             <g id={`${name}-${mood}`} key={`${name}-${mood}`}>
               <circle cx="20" cy="20" r="20" fill={ground} />
               <g clipPath="url(#face)">{kinds[name]!(mood)}</g>
-              {mood === "asleep" && <path className="zzz" d="M34-2h7l-7 8h7M42-10h5l-5 6h5" />}
             </g>
           )),
         )}
@@ -199,11 +198,14 @@ interface FaceProps {
 export function Face({ project, resource, outcome = "passed", size, ringed }: FaceProps) {
   const kind = wish(resource);
   const creature = useContext(CastContext).get(keyOf(project, resource)) ?? { kind, colour: kind };
+  // Clear of the face and its ring, up and to the right. There is less room beside a face than above it.
+  const clear = (ringed ? 20 + 220 / size : 20) + 2.8;
   return (
     <svg className={`face coat-${creature.colour}${ringed ? ` ringed ${tones[outcome]}` : ""}`} width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
       <title>{resourceName(resource)}</title>
-      {ringed && <circle className="ring" cx="20" cy="20" r={20 + 170 / size} />}
+      <circle className={ringed ? "ring" : "rim"} cx="20" cy="20" r={ringed ? 20 + 170 / size : 20} />
       <use href={`#${names[creature.kind]}-${moods[outcome]}`} />
+      {moods[outcome] === "asleep" && <path className="zzz" transform={`translate(${20 + clear * 0.574} ${20 - clear * 0.819}) scale(${Math.min(1, 50 / size)})`} d="M0-6h5.6L0 0h5.6M8-12.2h3.6L8-8.200h3.600" />}
     </svg>
   );
 }
