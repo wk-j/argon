@@ -417,7 +417,7 @@ function CheckSummary({ checks }: { checks: Check[] }) {
   );
 }
 
-function StepBody({ id }: { id: number }) {
+export function StepBody({ id }: { id: number }) {
   const { data: e, error } = useApi<Detail>(`/api/exchanges/${id}`);
   if (!e) return <Failure error={error} />;
   const other = neighbour(e);

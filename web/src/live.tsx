@@ -1,0 +1,481 @@
+import { type KeyboardEvent, type MouseEvent, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Detail, Exchange } from "./api";
+import { ago, dateTime, duration, plural, result, target, time, tones } from "./format";
+import { type Connection, useApi } from "./hooks";
+import { StepBody } from "./pages";
+import { Notice, Safe } from "./ui";
+
+/** How much time the field shows. */
+const span = 60_000;
+/** From this many milliseconds on, a request is drawn as a climb and is worth a look. */
+const slow = 1000;
+/** The field starts here; what is quicker lies on the line. */
+const floor = 10;
+const atMost = 500;
+
+const steps = [
+  [10, "10 ms"],
+  [100, "100 ms"],
+  [1000, "1 s"],
+  [10_000, "10 s"],
+  [60_000, "1 min"],
+  [600_000, "10 min"],
+] as const;
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+const isSending = (e: Exchange) => e.outcome === "sending";
+const endOf = (e: Exchange) => e.created_at + e.duration_ms;
+const short = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1)}…` : text);
+const hostOf = (url: string) => /^https?:\/\/([^/?#]*)/.exec(url)?.[1] ?? url;
+const nameOf = (e: Exchange) => short(`${e.method} ${target(e.url).split("?")[0]}`, 36);
+
+/** The time, every so many milliseconds, or in each frame for 0. It stands still when not running, and after until. */
+function useClock(every: number, running: boolean, until = Number.POSITIVE_INFINITY) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!running) return;
+    let timer = 0;
+    let frame = 0;
+    const tick = () => {
+      const at = Date.now();
+      setNow(at);
+      if (at > until) return;
+      if (every) timer = window.setTimeout(tick, every);
+      else frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
+  }, [every, running, until]);
+  return now;
+}
+
+interface List {
+  exchanges: Exchange[];
+  more: boolean;
+}
+
+/** Requests that went wrong in the same way, as their latest. */
+interface Look {
+  key: string;
+  latest: Exchange;
+  times: number;
+}
+
+/** What is unusual: being sent, longest first; then what went wrong; then what was slow. */
+function worthALook(recent: Exchange[], troubles: Exchange[]): Look[] {
+  const one = (e: Exchange): Look => ({ key: String(e.id), latest: e, times: 1 });
+  const groups = new Map<string, Look>();
+  for (const e of troubles) {
+    const key = JSON.stringify([e.project, e.method, e.url, e.why, result(e)]);
+    const group = groups.get(key);
+    if (group) group.times++;
+    else groups.set(key, { key, latest: e, times: 1 });
+  }
+  return [
+    ...recent.filter(isSending).reverse().map(one),
+    ...groups.values(),
+    ...recent.filter((e) => e.outcome === "passed" && e.duration_ms >= slow).map(one),
+  ];
+}
+
+/** Every request as it happens, of all projects. */
+export function LivePage({ query, connection, lastAt }: { query: string; connection: Connection; lastAt: number }) {
+  const path = (about: Record<string, string>) => `/api/exchanges?${new URLSearchParams({ ...about, q: query })}`;
+  const recent = useApi<List>(path({ within: "1m", limit: String(atMost) }));
+  const troubles = useApi<List>(path({ within: "1h", outcome: "failed,no_response,blocked", limit: "50" }));
+  const [paused, setPaused] = useState<{ recent: List; troubles: List }>();
+  const missed = useMissed(paused?.recent, recent.data);
+  const shown = paused ?? { recent: recent.data, troubles: troubles.data };
+  const items = shown.recent?.exchanges ?? none;
+  const looks = useMemo(() => worthALook(items, shown.troubles?.exchanges ?? none), [items, shown.troubles]);
+
+  // The first thing that went wrong opens by itself. After that only the reader chooses, so nothing changes under them.
+  const first = looks.find((l) => l.latest.outcome !== "passed" && !isSending(l.latest))?.latest.id;
+  const [opened, setOpened] = useState(first);
+  const open = (id: number) => startTransition(() => setOpened(id));
+  useEffect(() => {
+    if (opened === undefined && first !== undefined) open(first);
+  }, [opened, first]);
+
+  if (!recent.data || !troubles.data) return <Notice title={(recent.error ?? troubles.error)!.message} />;
+  const offline = connection === "offline";
+  const running = !paused && !offline;
+  return (
+    <div className="live-page">
+      <section className="field-part">
+        <header className="live-head">
+          <h1>Live</h1>
+          <Facts items={items} running={running} offline={offline} cut={!!shown.recent?.more} />
+          <button
+            type="button"
+            aria-pressed={!!paused}
+            disabled={offline && !paused}
+            title={paused ? undefined : "Stops this page. Requests are still sent and recorded."}
+            onClick={() => setPaused(paused ? undefined : { recent: recent.data!, troubles: troubles.data! })}
+          >
+            {paused ? `Resume${missed ? `, ${missed} new` : ""}` : "Pause"}
+          </button>
+        </header>
+        <Field items={items} opened={opened} onOpen={open} running={running} offline={offline} lastAt={lastAt} />
+      </section>
+      <div className="live-side">
+        <section className="live-opened" aria-label="Opened request" key={opened}>
+          {opened === undefined ? <p className="hint">Choose a request to see what was sent and what came back.</p> : <Opened id={opened} running={running} />}
+        </section>
+        {looks.length > 0 && <Looks looks={looks} opened={opened} onOpen={open} running={running} />}
+      </div>
+    </div>
+  );
+}
+
+const none: Exchange[] = [];
+
+/** How many requests came since the page was paused. */
+function useMissed(paused: List | undefined, current: List | undefined) {
+  const [ids, setIds] = useState<ReadonlySet<number>>(new Set());
+  useEffect(() => {
+    if (!paused) return setIds(new Set());
+    const last = paused.exchanges[0]?.id ?? 0;
+    // Added up, because those older than a minute leave the list.
+    setIds((before) => new Set([...before, ...(current?.exchanges ?? []).map((e) => e.id).filter((id) => id > last)]));
+  }, [paused, current]);
+  return ids.size;
+}
+
+function Facts({ items, running, offline, cut }: { items: Exchange[]; running: boolean; offline: boolean; cut: boolean }) {
+  const now = useClock(1000, running);
+  if (offline) return <p className="facts">Not connected. This is how it was at {time(now)}.</p>;
+  const current = items.filter((e) => isSending(e) || endOf(e) > now - span);
+  const sending = current.filter(isSending).length;
+  return (
+    <p className="facts">
+      {[
+        sending && `${sending} being sent`,
+        current.length > 0 && plural(new Set(current.map((e) => hostOf(e.url))).size, "API"),
+        current.length > 0 && plural(new Set(current.map((e) => e.project)).size, "project"),
+        cut && `only the newest ${atMost} are shown`,
+      ]
+        .filter(Boolean)
+        .join("  ·  ")}
+    </p>
+  );
+}
+
+interface FieldProps {
+  items: Exchange[];
+  opened?: number;
+  onOpen: (id: number) => void;
+  running: boolean;
+  offline: boolean;
+  /** When the latest request of all was sent. */
+  lastAt: number;
+}
+
+/**
+ * The last minute, with now at the right. A request rises while it waits, on a scale of 10 ms to 1 minute, and drifts
+ * left once it was answered.
+ */
+function Field({ items, opened, onOpen, running, offline, lastAt }: FieldProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const measure = () => setSize({ width: box.current!.clientWidth, height: box.current!.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  const sending = useMemo(() => items.filter(isSending).reverse(), [items]); // longest first
+  const finished = useMemo(() => items.filter((e) => !isSending(e)), [items]);
+  const latest = useMemo(() => finished.reduce((last, e) => Math.max(last, endOf(e)), 0), [finished]);
+  const now = useClock(calm.matches ? 1000 : 0, running, sending.length ? undefined : latest + span);
+  const waited = (e: Exchange) => Math.max(0, now - e.created_at);
+
+  const left = 58;
+  const right = size.width - 26;
+  const top = 36;
+  const bottom = size.height - 38;
+  const width = right - left;
+  const ceiling = sending.some((e) => waited(e) > span) || finished.some((e) => e.duration_ms > span) ? 600_000 : span;
+  const x = (at: number) => right - ((now - at) / span) * width;
+  const y = (ms: number) => heightOf(ms, ceiling, top, bottom);
+
+  // Drawn once for each list and then only moved: x is counted from the latest end.
+  const marks = useMemo(
+    () => width > 0 && <Marks finished={finished} from={latest} width={width} ceiling={ceiling} top={top} bottom={bottom} opened={opened} />,
+    [finished, latest, width, ceiling, bottom, opened],
+  );
+  const chosen = items.find((e) => e.id === opened);
+  const visible = sending.length > 0 || latest > now - span;
+
+  const choose = (event: MouseEvent) => {
+    const { left: boxLeft, top: boxTop } = box.current!.getBoundingClientRect();
+    let nearest: number | undefined;
+    let distance = 28;
+    for (const e of items) {
+      const [ex, ey] = isSending(e) ? [right, y(waited(e))] : [x(endOf(e)), y(e.duration_ms)];
+      const d = Math.hypot(event.clientX - boxLeft - ex, event.clientY - boxTop - ey);
+      if (ex >= left - 5 && d < distance) [nearest, distance] = [e.id, d];
+    }
+    if (nearest !== undefined) onOpen(nearest);
+  };
+  const step = (event: KeyboardEvent) => {
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const order = [...finished.filter((e) => endOf(e) > now - span).sort((a, b) => endOf(a) - endOf(b)), ...sending];
+    const at = order.findIndex((e) => e.id === opened);
+    const next = order[at < 0 ? order.length - 1 : at + by];
+    if (next) onOpen(next.id);
+  };
+
+  let labelled = Number.NEGATIVE_INFINITY; // sending is sorted from the top down
+  return (
+    // biome-ignore lint: the arrow keys do what a click does
+    <div ref={box} className="field-box" tabIndex={0} role="group" aria-label="Requests of the last minute. The left and right arrow keys choose one." onClick={choose} onKeyDown={step}>
+      {width > 0 && (
+        <svg width={size.width} height={size.height} aria-hidden="true" className={offline ? "unsure" : undefined}>
+          <defs>
+            <linearGradient id="hot" x1="0" y1="0" x2="0" y2="1">
+              <stop className="hot" offset="0" stopOpacity="0.2" />
+              <stop className="hot" offset="1" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="climb" x1="0" y1="0" x2="0" y2="1">
+              <stop className="climb" offset="0" stopOpacity="0.5" />
+              <stop className="climb" offset="1" stopOpacity="0" />
+            </linearGradient>
+            <clipPath id="minute">
+              <rect x={left - 6} y="0" width={width + 26} height={size.height} />
+            </clipPath>
+          </defs>
+          <rect x={left} y={top} width={width} height={Math.max(0, y(3000) - top)} fill="url(#hot)" />
+          <text className="axis" x={left} y={top - 14}>
+            Time to answer
+          </text>
+          {steps.map(
+            ([ms, label]) =>
+              ms <= ceiling && (
+                <g key={ms}>
+                  <path className="grid" d={`M${left} ${y(ms)}H${right}`} />
+                  <text className="tick" x={left - 9} y={y(ms) + 4} textAnchor="end">
+                    {label}
+                  </text>
+                </g>
+              ),
+          )}
+          {[60, 45, 30, 15, 0].map(
+            (s) =>
+              (width > 460 || s % 30 === 0) && (
+                <text key={s} className={s ? "tick" : "axis"} x={right - (s / 60) * width} y={bottom + 26} textAnchor={s === 60 ? "start" : s ? "middle" : "end"}>
+                  {s ? `${s} s ago` : "now"}
+                </text>
+              ),
+          )}
+          <g clipPath="url(#minute)">
+            {sending.map((e, i) => {
+              const line = climb(waited(e), right, width, y);
+              return (
+                <g key={e.id} className="climbing">
+                  {i === 0 && <path d={`${line}V${bottom}H${right - (Math.min(waited(e), span) / span) * width}Z`} fill="url(#climb)" stroke="none" />}
+                  <path className="line" d={line} />
+                </g>
+              );
+            })}
+            <g transform={`translate(${x(latest)} 0)`}>{marks}</g>
+          </g>
+          {sending.map((e) => {
+            const ms = waited(e);
+            const at = y(ms);
+            const main = labelled === Number.NEGATIVE_INFINITY;
+            const label = main || at - labelled > 46;
+            if (label) labelled = at;
+            return (
+              <g key={e.id} className={e.id === opened ? "climbing chosen" : "climbing"}>
+                <circle className="glow" cx={right} cy={at} r={main ? 20 : 14} />
+                <circle className="head" cx={right} cy={at} r={main ? 9 : 6} />
+                {label && (
+                  <g textAnchor="end">
+                    <text className={main ? "timer main" : "timer"} x={right - 24} y={at - (main ? 24 : 16)}>
+                      {duration(ms)}
+                    </text>
+                    <text className="route-name" x={right - 24} y={at - (main ? 6 : 1)}>
+                      {nameOf(e)}
+                    </text>
+                  </g>
+                )}
+              </g>
+            );
+          })}
+          {chosen && !isSending(chosen) && x(endOf(chosen)) > left - 6 && (
+            <Callout exchange={chosen} x={x(endOf(chosen))} y={y(chosen.duration_ms)} left={left} right={right} bottom={bottom} />
+          )}
+        </svg>
+      )}
+      {!visible && (
+        <div className="field-empty">
+          <strong>Nothing sent in the last minute</strong>
+          <span>The latest request was {ago(lastAt, Date.now()) === "now" ? "just now" : `at ${dateTime(lastAt)}`}. New ones appear here by themselves.</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Where a duration lies between bottom and top, on a logarithmic scale. */
+const heightOf = (ms: number, ceiling: number, top: number, bottom: number) =>
+  bottom - (Math.log(Math.min(Math.max(ms, floor), ceiling) / floor) / Math.log(ceiling / floor)) * (bottom - top);
+
+/** The way of a request that waited ms, ending at x = end. What is older than the field is left out. */
+function climb(ms: number, end: number, width: number, y: (ms: number) => number) {
+  const from = Math.max(0, ms - span);
+  const points = Array.from({ length: 49 }, (_, i) => {
+    const at = from + (ms - from) * (i / 48) ** 2; // it rises fastest at first
+    return `${(end - ((ms - at) / span) * width).toFixed(1)} ${y(at).toFixed(1)}`;
+  });
+  return `M${points.join("L")}`;
+}
+
+interface MarksProps {
+  finished: Exchange[];
+  /** The time at x = 0. */
+  from: number;
+  width: number;
+  ceiling: number;
+  top: number;
+  bottom: number;
+  opened?: number;
+}
+
+function Marks({ finished, from, width, ceiling, top, bottom, opened }: MarksProps) {
+  const y = (ms: number) => heightOf(ms, ceiling, top, bottom);
+  const taken: [number, number][] = [];
+  // Ordinary ones first, so that they never cover the others.
+  const order = [...finished].sort((a, b) => Number(a.outcome !== "passed") - Number(b.outcome !== "passed"));
+  return order.map((e) => {
+    const x = ((endOf(e) - from) / span) * width;
+    const at = y(e.duration_ms);
+    const long = e.duration_ms >= slow;
+    // A name is left out where another one is, and for the chosen one, which has its own.
+    const named = long && e.id !== opened && !taken.some(([tx, ty]) => Math.abs(tx - x) < 260 && Math.abs(ty - at) < 40);
+    if (named) taken.push([x, at]);
+    return (
+      <g key={e.id} className={`mark-${e.outcome}`}>
+        {long && <path className="line" d={climb(e.duration_ms, x, width, y)} />}
+        <Shape outcome={e.outcome} x={x} y={at} big={long} />
+        {named && (
+          <g textAnchor="end">
+            <text className="why" x={x - 13} y={at - 27}>
+              {short(e.why, 38)}
+            </text>
+            <text className="route-name" x={x - 13} y={at - 11}>
+              {e.outcome === "passed" ? duration(e.duration_ms) : `${result(e)} after ${duration(e.duration_ms)}`}
+            </text>
+          </g>
+        )}
+      </g>
+    );
+  });
+}
+
+/** Each outcome has its own shape, so colour is not the only sign. */
+function Shape({ outcome, x, y, big }: { outcome: Exchange["outcome"]; x: number; y: number; big: boolean }) {
+  if (outcome === "failed") return <path className="cross" d={`M${x - 6} ${y - 6}l12 12m0 -12l-12 12`} />;
+  if (outcome === "no_response") return <rect className="solid" x={x - 7} y={y - 7} width="14" height="14" rx="3" />;
+  if (outcome === "blocked") return <rect className="solid" x={x - 9} y={y - 3} width="18" height="6" rx="3" />;
+  return <circle className="solid" cx={x} cy={y} r={big ? 7 : 4.5} />;
+}
+
+/** Names the chosen request, beside its mark. */
+function Callout({ exchange: e, x, y, left, right, bottom }: { exchange: Exchange; x: number; y: number; left: number; right: number; bottom: number }) {
+  const words = useRef<SVGGElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => setWidth(words.current!.getBBox().width + 28), [e]);
+  const below = y + 90 < bottom;
+  const boxX = Math.max(left, Math.min(x - width / 2, right - width));
+  const boxY = below ? y + 40 : y - 86;
+  return (
+    <g className={`callout ${tones[e.outcome]}`}>
+      <path className="stem" d={`M${x} ${below ? y + 17 : y - 17}V${below ? boxY : boxY + 46}`} />
+      <circle className="ring" cx={x} cy={y} r="17" />
+      <rect x={boxX} y={boxY} width={width} height="46" rx="12" />
+      <g ref={words}>
+        <text className="why" x={boxX + 14} y={boxY + 19}>
+          {short(e.why, 40)}
+        </text>
+        <text className="route-name" x={boxX + 14} y={boxY + 37}>
+          {nameOf(e)} · {result(e)}
+        </text>
+      </g>
+    </g>
+  );
+}
+
+function Looks({ looks, opened, onOpen, running }: { looks: Look[]; opened?: number; onOpen: (id: number) => void; running: boolean }) {
+  const now = useClock(100, running && looks.some((l) => isSending(l.latest)));
+  const step = (event: KeyboardEvent) => {
+    const by = { ArrowUp: "previousElementSibling", ArrowDown: "nextElementSibling" }[event.key] as "previousElementSibling" | "nextElementSibling" | undefined;
+    if (!by) return;
+    event.preventDefault();
+    const button = (event.target as Element).closest("li")?.[by]?.querySelector("button");
+    button?.focus();
+    button?.click();
+  };
+  return (
+    <section className="looks">
+      <h2>
+        Worth a look <span>slow in the last minute, or went wrong in the last hour</span>
+      </h2>
+      <ul onKeyDown={step}>
+        {looks.map(({ key, latest: e, times }) => (
+          <li key={key}>
+            <button type="button" className="look" aria-current={e.id === opened ? "true" : undefined} onClick={() => onOpen(e.id)} title={`${e.why}\n${e.method} ${e.url}\n${e.project}, ${dateTime(e.created_at)}`}>
+              <i className={tones[e.outcome]} />
+              <span>{e.why}</span>
+              <strong className={tones[e.outcome]}>
+                {isSending(e) ? duration(Math.max(0, now - e.created_at)) : e.outcome === "passed" ? duration(e.duration_ms) : `${result(e)}${times > 1 ? ` ×${times}` : ""}`}
+              </strong>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Opened({ id, running }: { id: number; running: boolean }) {
+  const { data: e } = useApi<Detail>(`/api/exchanges/${id}`);
+  const now = useClock(100, running && !!e && isSending(e));
+  if (!e) return <StepBody id={id} />; // it says why
+  // "status == 422" is told in figures.
+  const wanted = e.checks.map((c) => !c.passed && /^status == (\d+)$/.exec(c.expression)?.[1]).find(Boolean);
+  return (
+    <>
+      <h2>{e.why}</h2>
+      <p>
+        <code>
+          {e.method} <Safe text={e.url} />
+        </code>
+      </p>
+      <div className="verdict">
+        {wanted && (
+          <>
+            <span>
+              <strong>{wanted}</strong>expected
+            </span>
+            <span aria-hidden="true">→</span>
+          </>
+        )}
+        <span>
+          <strong className={tones[e.outcome]}>{isSending(e) ? duration(Math.max(0, now - e.created_at)) : result(e)}</strong>
+          {isSending(e) ? "waiting" : wanted ? "got" : [e.project, dateTime(e.created_at)].join("  ·  ")}
+        </span>
+      </div>
+      <StepBody id={id} />
+    </>
+  );
+}

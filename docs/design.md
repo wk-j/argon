@@ -164,8 +164,10 @@ captured them. They are never sent to the server.
 
 ## Web UI
 
-A page is about one project and never mixes in another: its sessions, its search results, its counts. Only `/` names
-every project, each on a card with no more than its totals; with a single project, `/` is that project.
+A page is about one project and never mixes in another: its sessions, its search results, its counts. There are two
+exceptions. `/` names every project, each on a card with no more than its totals; with a single project, `/` is that
+project. `/live` shows the requests of all projects as they happen, because what goes wrong now does not wait for the
+right page to be open.
 
 - **Project**: the endpoints and requests of all its sessions together, laid out like a session.
 - **Session**: what one task sent requests to, and how each endpoint did over time. An endpoint is a method and a path
@@ -174,6 +176,11 @@ every project, each on a card with no more than its totals; with a single projec
   asked for (`store.Route`), not stored.
 - **Request**: headers, bodies, checks, timing, and the request as Hurl.
 - **Compare**: every try of the same request, and what changed between two of them.
+- **Live**: the last minute of every project. A request rises while it waits, on a logarithmic scale of the time to
+  answer, and drifts left once it was answered, so one that hangs is seen by its height. A quick failure does not
+  stand out there, so a list beside it has what went wrong in the last hour. The first of those opens by itself; after
+  that only the reader chooses. Pause stops the page, not the requests. When the connection is lost the page stands
+  still, since a request may have been answered unseen.
 
 The page has no boxes. It has three surfaces, each lighter than the one it lies on: the desk, a sheet, and what was
 opened on the sheet. A chosen row has a bold name and the colour of the surface it opened, and runs into it, so session,
@@ -190,7 +197,8 @@ address and the scroll position change together with the page.
 There are five themes, each for light and dark: Paper, Slate, Moss, Plum and Contrast. The button beside the search
 chooses one, and light, dark or what the system says. The choice stays in the browser. A theme is a block of colours in
 `web/src/themes.css` and its name in `web/src/look.tsx`; it changes no layout. What passed, failed or got no response
-keeps its colour in all of them. Text needs a contrast of 4.5:1 on every surface, and 7:1 in Contrast.
+keeps its colour in all of them. Text needs a contrast of 4.5:1 on every surface, and 7:1 in Contrast. Live is one dark
+or light surface with colours of its own, whatever the theme; only Contrast applies there too.
 
 The page can pin and delete sessions; it changes nothing else. Bodies are always shown as text, never HTML, under a
 strict content security policy. The server polls `PRAGMA data_version`, which also sees what other processes write,
@@ -198,7 +206,7 @@ and tells the page to reload.
 
 The designs are in [ui/](ui/): D is the session page, A the request page and C the compare page. B was the first session
 page, which listed every request in order and did not hold up with thousands. A to C show an approval bar, which was
-dropped.
+dropped. S is the live page.
 
 ## Who may use a server
 

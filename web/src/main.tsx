@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { type Exchange, type Info, type Session, takeToken } from "./api";
 import { plural, projectPath } from "./format";
 import { ask, followLinks, type Place, Shown, useApi, useArrival, useLive, usePlace } from "./hooks";
+import { LivePage } from "./live";
 import { LookMenu } from "./look";
 import { ComparePage, InstallPage, ProjectPage, Projects, RequestPage, SessionHead, SessionPage, Sessions } from "./pages";
 import { Link, Loading, Notice, SearchBox } from "./ui";
@@ -12,6 +13,7 @@ import "./styles.css";
 type Route =
   | { page: "home" }
   | { page: "install" }
+  | { page: "live" }
   | { page: "project"; name: string }
   | { page: "session"; id: number }
   | { page: "request"; id: number }
@@ -21,6 +23,7 @@ type Route =
 function parse(path: string): Route {
   if (path === "/") return { page: "home" };
   if (path === "/install") return { page: "install" };
+  if (path === "/live") return { page: "live" };
   const one = /^\/(session|request)\/(\d+)$/.exec(path);
   if (one) return { page: one[1] as "session" | "request", id: Number(one[2]) };
   const two = /^\/compare\/(\d+)\/(\d+)$/.exec(path);
@@ -99,6 +102,7 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   else if (route.page === "compare") content = <ComparePage a={route.a} b={route.b} />;
   else if (!all) content = <Notice title={error.message} />;
   else if (all.length === 0) content = <InstallPage info={info} first />;
+  else if (route.page === "live") content = <LivePage key={query} query={query} connection={connection} lastAt={all[0]!.last_at} />;
   else if (page === "home") content = <Projects sessions={(query && matches) || all} query={query} />;
   else if (single) content = <SessionPage key={`${single.id} ${query}`} session={single} query={query} />;
   else if (project && own.length > 0 && page === "project") content = <ProjectPage key={`${project} ${query}`} project={project} sessions={own} query={query} />;
@@ -130,8 +134,13 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
           </nav>
           {open && <SessionHead key={open.id} session={open} />}
           {info?.install && (route.page === "home" || route.page === "install") && (
-            <Link to="/install" className="install" aria-current={route.page === "install" ? "page" : undefined}>
+            <Link to="/install" className="top-link" aria-current={route.page === "install" ? "page" : undefined}>
               Install the CLI
+            </Link>
+          )}
+          {all && all.length > 0 && (
+            <Link to="/live" className="top-link" aria-current={route.page === "live" ? "page" : undefined}>
+              Live
             </Link>
           )}
           <SearchBox value={query} onChange={onQuery} />

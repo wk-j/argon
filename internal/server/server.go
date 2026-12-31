@@ -320,6 +320,7 @@ func filter(q url.Values) store.Filter {
 	if since, err := strconv.ParseInt(q.Get("since"), 10, 64); err == nil {
 		f.Since = time.UnixMilli(since)
 	}
+	f.Within, _ = time.ParseDuration(q.Get("within"))
 	f.SessionID, _ = strconv.ParseInt(q.Get("session"), 10, 64)
 	if o := q.Get("outcome"); o != "" {
 		f.Outcome = strings.Split(o, ",")

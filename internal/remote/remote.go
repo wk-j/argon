@@ -171,6 +171,9 @@ func (c *Client) Exchanges(f store.Filter) ([]*store.Exchange, error) {
 	if !f.Since.IsZero() {
 		q.Set("since", strconv.FormatInt(f.Since.UnixMilli(), 10))
 	}
+	if f.Within != 0 {
+		q.Set("within", f.Within.String())
+	}
 	var out struct {
 		Exchanges []*store.Exchange `json:"exchanges"`
 	}
