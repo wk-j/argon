@@ -277,7 +277,7 @@ These are argon's own:
 | Handing it to an agent | `CopyForAgent` |
 | Naming a request | `Why`, `RequestLine`, `Safe`, `QuestionHead` |
 | What became of it | `Verdict`, `Change`, `HowOpen`, `OpenLine` |
-| What was sent and received | `ExchangeDetails`, `CheckSummary`, `Proof`, `HeaderList`, `BodyText`, `Differences` |
+| What was sent and received | `ExchangeDetails`, `CheckSummary`, `Proof`, `HeaderList`, `BodyText`, `SafeCode`, `Differences` |
 | The foot of a page with lines | `RailFoot` |
 | An error | `Failure` |
 

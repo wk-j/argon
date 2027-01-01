@@ -3,7 +3,7 @@ import { useState } from "react";
 import { type Body, type Headers, request } from "../lib/api";
 import { bytes, tones } from "../lib/format";
 import { useExchange } from "../lib/hooks";
-import { Safe } from "./text";
+import { Safe, SafeCode } from "./text";
 import "./body.css";
 
 export function HeaderList({ headers }: { headers: Headers }) {
@@ -50,7 +50,7 @@ export function BodyText({ body, empty }: { body: Body; empty?: string }) {
   return (
     <>
       <pre>
-        <Safe text={showFull ? full.text : compact(body.text)} />
+        <SafeCode text={showFull ? full.text : compact(body.text)} />
       </pre>
       {body.cut && !showFull && (
         <div className="body-cut">

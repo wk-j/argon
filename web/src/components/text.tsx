@@ -1,4 +1,4 @@
-import { Link } from "@wk-j/helium";
+import { Code, type Language, Link } from "@wk-j/helium";
 import { target } from "../lib/format";
 import "./text.css";
 
@@ -16,6 +16,26 @@ export function Safe({ text }: { text: string }) {
     ) : (
       part
     ),
+  );
+}
+
+const languageOf = (text: string): Language | undefined => (/^\s*[[{]/.test(text) ? "json" : /^\s*</.test(text) ? "html" : undefined);
+
+/** Stands for a label while the colours are found, so that it stays one word wherever it is. No text has these characters. */
+const firstPlace = 0xf0000;
+const places = /[\u{F0000}-\u{FFFFD}]/gu;
+
+/** A body, with the colours of JSON or HTML. Hidden secrets are shown as in Safe. */
+export function SafeCode({ text }: { text: string }) {
+  const labels: string[] = [];
+  const code = text
+    .split(hidden)
+    .map((part, i) => (i % 2 ? String.fromCodePoint(firstPlace + labels.push(part) - 1) : part))
+    .join("");
+  return (
+    <Code language={languageOf(code)} show={labels.length ? (word) => <Safe text={word.replace(places, (place) => labels[place.codePointAt(0)! - firstPlace] ?? place)} /> : undefined}>
+      {code}
+    </Code>
   );
 }
 

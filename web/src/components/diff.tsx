@@ -1,6 +1,6 @@
 import { Diff, Part, Printed } from "@wk-j/helium";
 import type { Line } from "../lib/api";
-import { Safe } from "./text";
+import { Safe, SafeCode } from "./text";
 
 /** What differs between two texts. What is the same in both is folded, and what neither has is left out. */
 export function Differences({ lines, title }: { lines: Line[]; title: string }) {
@@ -9,7 +9,7 @@ export function Differences({ lines, title }: { lines: Line[]; title: string }) 
     return (
       <Part title={`${title}, same in both`} folds>
         <Printed>
-          <Safe text={lines.map((l) => l.text).join("\n")} />
+          <SafeCode text={lines.map((l) => l.text).join("\n")} />
         </Printed>
       </Part>
     );
