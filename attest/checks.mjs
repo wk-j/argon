@@ -2,7 +2,7 @@
 //
 //   node attest/checks.mjs CHECK
 //
-// It exits with 1 when something is wrong. Limits on numbers are in blueprint.yaml.
+// It exits with 1 when something is wrong. Limits on numbers are in blueprint.yaml. What attest shows is in Thai.
 import assert from "node:assert/strict";
 import { execFile, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -85,9 +85,9 @@ async function builds() {
   for (const os of ["darwin", "linux"])
     for (const arch of ["amd64", "arm64"]) {
       const name = `argon_${os}_${arch}.tar.gz`;
-      await check(name, () => assert.equal(sha256(readFileSync(join(root, "dist", name))), sums.get(name), "its checksum is not the one in checksums.txt"));
+      await check(name, () => assert.equal(sha256(readFileSync(join(root, "dist", name))), sums.get(name), "checksum ไม่ตรงกับใน checksums.txt"));
     }
-  await check("the archive holds this version", () => {
+  await check("ไฟล์ดาวน์โหลดเป็นเวอร์ชันนี้", () => {
     assert.match(run(bin, ["version"]), new RegExp(version.replaceAll(/[.+]/g, "\\$&")));
     return version;
   });
@@ -120,7 +120,7 @@ async function seeded() {
       () => 0,
       (error) => error.code,
     );
-    assert.equal(code, exit, `argon ${args.join(" ")}: exit ${code}, not ${exit}`);
+    assert.equal(code, exit, `argon ${args.join(" ")}: exit ${code} แต่ควรเป็น ${exit}`);
   };
   writeFileSync(join(home, "argon.toml"), `project = "shop"\n[env.dev]\nhosts = ["${host}"]\nvars = { base = "http://${host}" }\n`);
   writeFileSync(
@@ -147,7 +147,7 @@ async function seeded() {
 function printed(program, pattern) {
   return new Promise((done, fail) => {
     let text = "";
-    const timer = setTimeout(() => fail(new Error(`it did not start:\n${text}`)), 20_000);
+    const timer = setTimeout(() => fail(new Error(`โปรแกรมไม่เริ่มทำงาน:\n${text}`)), 20_000);
     program.stderr.on("data", (more) => {
       const found = pattern.exec((text += more));
       if (!found) return;
@@ -169,14 +169,14 @@ async function stop(program) {
 async function chrome() {
   const places = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"];
   const path = process.env.CHROME_BIN ?? places.find((place) => existsSync(place));
-  assert(path, "Chrome is not installed; set CHROME_BIN to a Chromium");
+  assert(path, "ไม่พบ Chrome ในเครื่อง ให้ตั้ง CHROME_BIN เป็นที่อยู่ของ Chromium");
   const args = ["--headless=new", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${join(temp, "chrome")}`, "--window-size=1400,900", "about:blank"];
   const program = spawn(path, args, { stdio: ["ignore", "ignore", "pipe"] });
   atEnd.unshift(() => stop(program));
   const [, port] = await printed(program, /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/);
   const target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(({ type }) => type === "page");
   const socket = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((done, fail) => Object.assign(socket, { onopen: done, onerror: () => fail(new Error("Chrome does not answer")) }));
+  await new Promise((done, fail) => Object.assign(socket, { onopen: done, onerror: () => fail(new Error("Chrome ไม่ตอบ")) }));
 
   const errors = [];
   const waiting = new Map();
@@ -214,7 +214,7 @@ async function chrome() {
       if (shown.includes(text)) return shown;
       await sleep(50);
     }
-    throw new Error(`“${text}” does not appear. The page shows: ${shown.slice(0, 300)}`);
+    throw new Error(`ไม่พบ “${text}” ในหน้า สิ่งที่หน้าแสดง: ${shown.slice(0, 300) || "(ว่าง)"}`);
   };
   return { open, inPage, errors };
 }
@@ -224,30 +224,30 @@ async function pages() {
   const { open, inPage, errors } = await chrome();
   await open(`${url}/${token}`, "can be");
   const all = {
-    "the story of a session": ["/session/1", "products can be searched"],
-    "its timeline": ["/session/1?view=timeline", "Failure 1 of 4"],
-    "its endpoints": ["/session/1?view=endpoints", "/v1/orders/{id}"],
-    "the requests to one": ["/session/1?endpoint=GET%20%2Fv1%2Forders%2F%7Bid%7D", `order ${many} can be read`],
-    "a project": ["/project/shop", "products can be searched"],
-    "its report": ["/project/shop?view=report", "products can be searched"],
-    "its blind spots": ["/project/shop?view=gaps", "of question nobody asked"],
-    "a request without an answer": ["/request/4", "orders can be exported"],
-    "a request that was blocked": ["/request/5", "elsewhere.example.com"],
-    "a turning point": ["/turn/2", "an order can be placed"],
-    "two tries compared": ["/compare/1/2", "no stock"],
-    "what happens now": ["/live", "products can be searched"],
+    "Story ของ session": ["/session/1", "products can be searched"],
+    "Timeline ของ session": ["/session/1?view=timeline", "Failure 1 of 4"],
+    "Endpoints ของ session": ["/session/1?view=endpoints", "/v1/orders/{id}"],
+    "รายการ request ของ endpoint เดียว": ["/session/1?endpoint=GET%20%2Fv1%2Forders%2F%7Bid%7D", `order ${many} can be read`],
+    "หน้าโปรเจกต์": ["/project/shop", "products can be searched"],
+    "Report ของโปรเจกต์": ["/project/shop?view=report", "products can be searched"],
+    "Blind spots ของโปรเจกต์": ["/project/shop?view=gaps", "of question nobody asked"],
+    "request ที่ไม่มีคำตอบ": ["/request/4", "orders can be exported"],
+    "request ที่ถูกบล็อก": ["/request/5", "elsewhere.example.com"],
+    "Turning point": ["/turn/2", "an order can be placed"],
+    "เปรียบเทียบสอง request": ["/compare/1/2", "no stock"],
+    "หน้า Live": ["/live", "products can be searched"],
   };
   for (const [name, [path, text]] of Object.entries(all))
     await check(name, async () => {
       errors.length = 0;
       await open(url + path, text);
       await sleep(200); // for what fails just after
-      assert.deepEqual(errors, [], "errors in the page");
+      assert.deepEqual(errors, [], "มี error ในหน้า");
     });
-  await check("a body is text, never HTML", async () => {
+  await check("แสดง body เป็นข้อความ ไม่ใช่ HTML", async () => {
     await open(`${url}/request/3`, '<h1 id="from-the-api">');
-    assert.equal(await inPage(() => document.querySelector("#from-the-api")), null, "the HTML of an API is part of the page");
-    assert.notEqual(await inPage(() => document.title), "ran", "a script of an API ran in the page");
+    assert.equal(await inPage(() => document.querySelector("#from-the-api")), null, "HTML จาก API กลายเป็นส่วนหนึ่งของหน้า");
+    assert.notEqual(await inPage(() => document.title), "ran", "script จาก API ถูกรันในหน้า");
   });
 }
 
@@ -279,24 +279,24 @@ async function scroll() {
   }, many);
   metrics["scroll.height_changes"] = seen.heightChanges;
   metrics["scroll.unpainted_rows"] = seen.unpainted;
-  await check("every request is reached", () => assert.equal(seen.rows, many));
-  await check("the page keeps its height", () => assert.equal(seen.heightChanges, 0, `its height changed in ${seen.heightChanges} of ${seen.frames} frames`));
-  await check("rows are painted before they are seen", () => assert.equal(seen.unpainted, 0, `${seen.unpainted} rows were left out until they come near`));
+  await check("scroll ถึง request ครบทุกตัว", () => assert.equal(seen.rows, many, `โหลดมา ${seen.rows} จาก ${many} request`));
+  await check("ความสูงของหน้าคงที่", () => assert.equal(seen.heightChanges, 0, `ความสูงเปลี่ยน ${seen.heightChanges} จาก ${seen.frames} เฟรม`));
+  await check("ทุกแถวถูกวาดไว้ก่อนเลื่อนมาถึง", () => assert.equal(seen.unpainted, 0, `มี ${seen.unpainted} แถวที่ browser รอวาดจนกว่าจะเลื่อนมาใกล้`));
 }
 
 // ---- What is public
 
 /** Names that AGENTS.md keeps out of the repository. A match is never printed. */
 const secrets = {
-  "an address on a tailnet": [/[\w-]+(?:\.[\w-]+)*\.ts\.net/g, /^argon\.example\.ts\.net$/],
-  "an IP address on a tailnet": [/\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b/g, /^$/],
-  "an email address": [/[\w.%+-]+@(?:[\w-]+\.)+[a-z]{2,}\b/gi, /@(?:example\.com|users\.noreply\.github\.com)$/],
+  "ที่อยู่บน tailnet": [/[\w-]+(?:\.[\w-]+)*\.ts\.net/g, /^argon\.example\.ts\.net$/],
+  "IP บน tailnet": [/\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b/g, /^$/],
+  อีเมล: [/[\w.%+-]+@(?:[\w-]+\.)+[a-z]{2,}\b/gi, /@(?:example\.com|users\.noreply\.github\.com)$/],
 };
 
 const privateIn = (text) => Object.keys(secrets).filter((kind) => text.match(secrets[kind][0])?.some((found) => !secrets[kind][1].test(found)));
 
 async function nothingPrivate() {
-  await check("files", () => {
+  await check("ไฟล์ใน repository", () => {
     const found = [];
     for (const name of run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).split("\0")) {
       if (!name || !existsSync(join(root, name))) continue;
@@ -306,7 +306,7 @@ async function nothingPrivate() {
     }
     assert.equal(found.length, 0, found.join("\n"));
   });
-  await check("history", () => {
+  await check("git history", () => {
     const found = new Set();
     let commit;
     for (const line of run("git", ["log", "--all", "--patch", "--no-color", "--format=commit %H%n%an <%ae>%n%cn <%ce>%n%B"]).split("\n")) {
@@ -315,7 +315,7 @@ async function nothingPrivate() {
     }
     assert.equal(found.size, 0, [...found].join("\n"));
   });
-  await check("keys", () => {
+  await check("key และ token ใน history", () => {
     const report = join(temp, "gitleaks.json");
     run("gitleaks", ["git", "--no-banner", "--redact", "--exit-code", "0", "--report-format", "json", "--report-path", report, "."]);
     const found = JSON.parse(readFileSync(report, "utf8")).map((leak) => `${leak.Commit.slice(0, 10)} ${leak.File}:${leak.StartLine}: ${leak.RuleID}`);
@@ -330,7 +330,7 @@ function vulnerabilities() {
   const image = scan("image", "argon:latest", "--scanners", "vuln");
   const runs = [...source, ...image];
   writeFileSync(join(reports, "vulnerabilities.sarif"), JSON.stringify({ version: "2.1.0", runs }));
-  console.log(`vulnerabilities: ${runs.flatMap(({ results }) => results ?? []).length} found, of any severity; blueprint.yaml says which ones matter`);
+  console.log(`vulnerabilities: พบ ${runs.flatMap(({ results }) => results ?? []).length} รายการ รวมทุกระดับความรุนแรง`);
 }
 
 // ---- Speed
@@ -338,10 +338,10 @@ function vulnerabilities() {
 /** The median time that an agent waits for argon send, beyond what the API needs. */
 async function speed() {
   const printed = run("go", ["test", "./cmd/argon", "-run", "^$", "-bench", "^BenchmarkSend$/^(local|tailnet)$/^get$", "-benchtime", "30x"]);
-  for (const where of ["local", "tailnet"])
-    await check(where, () => {
+  for (const [where, title] of [["local", "เก็บประวัติในเครื่อง"], ["tailnet", "เก็บประวัติบน server ใน tailnet"]])
+    await check(title, () => {
       const found = new RegExp(`BenchmarkSend/${where}/get\\S*\\s+\\d+\\s+([\\d.]+) ms\\s`).exec(printed);
-      assert(found, `the benchmark printed no time:\n${printed}`);
+      assert(found, `benchmark ไม่ได้แสดงเวลา:\n${printed}`);
       metrics[`send.${where}_ms`] = Number(found[1]);
       return `${found[1]} ms`;
     });
@@ -362,37 +362,44 @@ async function deployed() {
   };
   const { version } = release();
 
-  await check("everything is committed", () => assert.equal(run("git", ["status", "--porcelain", "--", "cmd", "internal", "web", "scripts", "Dockerfile", "go.mod", "go.sum"]), ""));
-  await check("it runs this version", async () => {
-    assert.equal((await (await fine("/api/info")).json()).version, version, "make deploy was not run after the last change");
+  await check("commit โค้ดครบแล้ว", () => {
+    const changed = run("git", ["status", "--porcelain", "--", "cmd", "internal", "web", "scripts", "Dockerfile", "go.mod", "go.sum"]);
+    assert.equal(changed, "", `ยังไม่ได้ commit:\n${changed}`);
+  });
+  await check("server รันเวอร์ชันนี้", async () => {
+    const running = (await (await fine("/api/info")).json()).version;
+    assert.equal(running, version, `server รัน ${running} แต่โค้ดนี้คือ ${version} ต้อง make deploy`);
     return version;
   });
-  await check("the page loads", async () => {
+  await check("เปิดหน้าเว็บได้", async () => {
     const script = /src="(\/assets\/[^"]+\.js)"/.exec(await (await fine("/")).text());
-    assert(script, "the page has no script");
+    assert(script, "หน้าเว็บไม่มี script");
     await fine(script[1]);
   });
-  await check("the CLI can be installed from it", async () => {
+  await check("ติดตั้ง CLI จาก server ได้", async () => {
     await fine("/install.sh");
     const sums = sumsOf(await (await fine("/cli/checksums.txt")).text());
-    assert.equal(sums.size, 4, "it does not offer four systems");
+    assert.equal(sums.size, 4, "มีไฟล์ไม่ครบ 4 ระบบ");
     for (const [name, sum] of sums) {
       const archive = Buffer.from(await (await fine(`/cli/${name}`)).arrayBuffer());
-      assert.equal(sha256(archive), sum, `${name} is damaged`);
+      assert.equal(sha256(archive), sum, `${name} เสียหาย`);
       writeFileSync(join(temp, name), archive);
     }
-    assert(run(unpack(join(temp, archiveName)), ["version"]).includes(version), "it offers another version");
+    assert(run(unpack(join(temp, archiveName)), ["version"]).includes(version), "ไฟล์ดาวน์โหลดเป็นเวอร์ชันอื่น");
   });
-  await check("nobody can say who they are", async () => {
+  await check("ปลอมเป็นคนอื่นไม่ได้", async () => {
     const name = "someone-else@example.com";
-    assert.notEqual((await (await fine("/api/info", { "Tailscale-User-Login": name })).json()).user, name, "the server believes a header that the caller sent");
+    assert.notEqual((await (await fine("/api/info", { "Tailscale-User-Login": name })).json()).user, name, "server เชื่อ header ที่ผู้เรียกส่งมาเอง");
   });
-  await check("other sites are refused", async () => assert.equal((await ask("/api/sessions", { Origin: "https://elsewhere.example.com" })).status, 403));
-  await check("only Tailscale can reach it", () => {
+  await check("ปฏิเสธ request จากเว็บอื่น", async () => {
+    const { status } = await ask("/api/sessions", { Origin: "https://elsewhere.example.com" });
+    assert.equal(status, 403, `server ตอบ ${status} แต่ควรเป็น 403`);
+  });
+  await check("เข้าถึงได้ผ่าน Tailscale เท่านั้น", () => {
     const [{ NetworkSettings: network }] = JSON.parse(run("docker", ["inspect", "argon"]));
-    assert.deepEqual(Object.values(network.Ports).filter(Boolean), [], "it has a port on the host");
+    assert.deepEqual(Object.values(network.Ports).filter(Boolean), [], "container เปิด port บนเครื่อง host");
     const near = Object.keys(network.Networks).flatMap((name) => Object.values(JSON.parse(run("docker", ["network", "inspect", name]))[0].Containers).map((c) => c.Name));
-    assert.deepEqual(near.sort(), ["argon", "argon-tailscale"], "other containers are on its network");
+    assert.deepEqual(near.sort(), ["argon", "argon-tailscale"], "มี container อื่นอยู่ใน network เดียวกัน");
   });
 }
 
@@ -419,5 +426,5 @@ if (cases.length > 0) {
   writeFileSync(join(reports, `${name}.json`), JSON.stringify({ schema: "attest.report/v1", metrics: { ...counts, ...metrics }, findings: cases }, null, 2));
 }
 for (const { id, message } of failed) console.error(`✗ ${id}\n  ${message?.replaceAll("\n", "\n  ")}`);
-if (cases.length > 0) console.log(`${name}: ${cases.length - failed.length} passed, ${failed.length} failed`, metrics);
+if (cases.length > 0) console.log(`${name}: ผ่าน ${cases.length - failed.length} ข้อ ไม่ผ่าน ${failed.length} ข้อ`, metrics);
 process.exitCode = failed.length > 0 ? 1 : 0;
