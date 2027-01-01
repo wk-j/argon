@@ -24,6 +24,8 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     scripts/build-cli.sh "$VERSION" /out/cli && tar -xzf "/out/cli/argon_linux_$(go env GOARCH).tar.gz" -C /out argon
 
 FROM alpine:3.21@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab
+# Fixes that the newest base image does not have yet. Remove them once `make base` brings an image that does.
+RUN apk add --no-cache 'busybox>=1.37.0-r15' 'zlib>=1.4-r0'
 RUN adduser -D -u 10001 argon && mkdir -p /data && chown argon:argon /data
 COPY --link --from=build /out/cli /app/cli
 COPY --link --from=build /out/argon /usr/local/bin/argon
