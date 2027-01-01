@@ -1,8 +1,5 @@
-import { Face, Faces } from "../components/face";
-import { Foot } from "../components/foot";
-import { AllWell, HandOver } from "../components/hand-over";
+import { Beads, Face, Faces, HandOver, NothingToHandOver, Thread, Threads } from "@wk-j/helium";
 import { Why } from "../components/text";
-import { Beads, Thread, Threads } from "../components/threads";
 import { openForAgent, whatToDo } from "../lib/agent";
 import type { Session, Used } from "../lib/api";
 import { count, plural, resourceName, tones } from "../lib/format";
@@ -37,7 +34,7 @@ export function Dock({ project, session, used, total, open, fixed, x, laneX }: D
         const r = e.getBoundingClientRect();
         return { from: r.left - left, to: r.right - left, y: r.top - top + r.height / 2 };
       };
-      return { rows: [...dock.querySelectorAll("li")].map(at), end: at(dock.querySelector(".press")!) };
+      return { rows: [...dock.querySelectorAll("li")].map(at), end: at(dock.querySelector(".he-press")!) };
     },
     { rows: [] as { from: number; to: number; y: number }[], end: { from: 0, to: 0, y: 0 } },
     [open, x],
@@ -55,7 +52,7 @@ ${open.map(({ item: { latest, exchange } }) => openForAgent(latest ?? exchange))
 ${whatToDo}`;
 
   return (
-    <Foot className="dock" ref={box}>
+    <footer className="dock" ref={box}>
       <Threads>
         {/* On a phone the end is right below the line. */}
         {open.length === 0 && place.rows[0] && <Thread tone="running" d={end.from < x ? `M${x} -26V${end.y}` : turn(x, end.from, place.rows[0].y)} />}
@@ -68,7 +65,7 @@ ${whatToDo}`;
           const room = end.from - 56 - start;
           const beads = Math.min((t?.item.tries ?? 0) + 1, Math.floor(room / 13));
           return (
-            <g key={t?.item.line ?? "rest"} className={tones[(t ?? rest.at(-1)!).item.exchange.outcome]}>
+            <g key={t?.item.line ?? "rest"} data-tone={tones[(t ?? rest.at(-1)!).item.exchange.outcome]}>
               {(t ? [t] : rest).map((r) => (
                 <Thread key={r.item.line} tone={tones[r.item.exchange.outcome]} d={turn(laneX(r.lane), from - 6, y)} />
               ))}
@@ -87,13 +84,13 @@ ${whatToDo}`;
           <ul>
             {rows.map(({ item: { exchange: e, tries = 0 } }) => (
               <li key={e.id} title={tries ? `Tried ${count(tries + 1)} times` : undefined}>
-                <Face project={project} resource={e.resource} outcome={e.outcome} size={34} />
+                <Face name={e.resource} tone={tones[e.outcome]} size={34} />
                 <Why to={`/turn/${e.id}`}>{e.why}</Why>
               </li>
             ))}
             {rest.length > 0 && (
               <li>
-                <Faces project={project} of={[...new Set(rest.map((t) => t.item.exchange.resource))].map((name) => ({ name, open: rest.find((t) => t.item.exchange.resource === name)!.item.exchange.outcome }))} most={4} size={28} />
+                <Faces of={[...new Map(rest.map(({ item: { exchange: e } }) => [e.resource, { name: e.resource, tone: tones[e.outcome] }])).values()]} most={4} size={28} />
                 <span>and {rest.length} more above</span>
               </li>
             )}
@@ -106,15 +103,15 @@ ${whatToDo}`;
             <li className={place.rows[0] && place.rows[0].to - place.rows[0].from < riders.length * 78 ? "riders crowded" : "riders"}>
               {riders.map((r) => (
                 <span key={r.name}>
-                  <Face project={project} resource={r.name} size={36} />
+                  <Face name={r.name} size={36} />
                   <small>{resourceName(r.name)}</small>
                 </span>
               ))}
             </li>
           </ul>
-          <AllWell note={[plural(total, "request"), fixed > 0 && `${count(fixed)} fixed on the way`].filter(Boolean).join(", ")} />
+          <NothingToHandOver note={[plural(total, "request"), fixed > 0 && `${count(fixed)} fixed on the way`].filter(Boolean).join(", ")} />
         </>
       )}
-    </Foot>
+    </footer>
   );
 }

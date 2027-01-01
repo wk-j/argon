@@ -1,13 +1,8 @@
+import { ArrowLink, Coil, Face, Faces, Facts, Link, Notice, Pill, Said, Thread, Threads } from "@wk-j/helium";
 import { type CSSProperties, type ReactNode, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Proof } from "../components/body";
-import { Coil } from "../components/coil";
 import { ExchangeDetails } from "../components/exchange";
-import { Face, Faces } from "../components/face";
-import { ArrowLink, Link } from "../components/link";
-import { Notice } from "../components/notice";
-import { Pill } from "../components/pill";
-import { Facts, RequestLine, Why } from "../components/text";
-import { Thread, Threads } from "../components/threads";
+import { RequestLine, Why } from "../components/text";
 import { Change, Verdict } from "../components/verdict";
 import type { Broke, Exchange, Fixed, Item, Run, Session, StoryData, Used } from "../lib/api";
 import { count, date, duration, minute, plural, sameDay, slow, span, tones } from "../lib/format";
@@ -82,7 +77,7 @@ export function StoryPage({ project, session, used }: Props) {
   const last = data.sending[0]?.created_at ?? items.at(-1)!.at;
 
   return (
-    <div className="story" ref={box} style={{ "--lanes": `${lanes && 20 + (lanes - 1) * gap}px` } as CSSProperties}>
+    <div className="story bleed" ref={box} style={{ "--lanes": `${lanes && 20 + (lanes - 1) * gap}px` } as CSSProperties}>
       <Threads>
         {place.width > 0 && <Thread tone="running" d={`M${place.x} ${place.first}V${open.length ? place.last : place.bottom + 24}`} />}
         {branches.map((t) => {
@@ -91,9 +86,9 @@ export function StoryPage({ project, session, used }: Props) {
           if (from === undefined || (t.to !== undefined && to === undefined)) return null; // not measured yet
           const d = threadPath(place.x, laneX(t.lane), from, to, t.item.open ? place.bottom + 24 : undefined);
           return (
-            <g key={t.item.line} className={tones[t.item.exchange.outcome]}>
+            <g key={t.item.line} data-tone={tones[t.item.exchange.outcome]}>
               <Thread d={d} halo />
-              {t.item.later && <circle className="pass" cx={laneX(t.lane)} cy={from + 52} r="5" />}
+              {t.item.later && <circle data-tone="pass" cx={laneX(t.lane)} cy={from + 52} r="5" />}
             </g>
           );
         })}
@@ -118,6 +113,7 @@ export function StoryPage({ project, session, used }: Props) {
           <span className="node" />
         </li>
       </ol>
+      <div className="room" />
       <Dock project={project} session={session} used={used} total={total} open={open} fixed={items.filter((i) => i.kind === "fixed").length} x={place.x} laneX={laneX} />
     </div>
   );
@@ -208,7 +204,7 @@ const Moment = ({ at, before, index, exchange: e, to, beside, children }: Moment
   <li className="moment">
     <Time at={at} before={before} />
     <span className="node" data-item={index}>
-      <Face project={e.project} resource={e.resource} outcome={e.outcome} size={44} ringed />
+      <Face name={e.resource} tone={tones[e.outcome]} size={44} ringed />
     </span>
     <div>
       <h3>
@@ -254,7 +250,7 @@ function BrokeItem({ item, index, before, named, fixed, proof }: About & { item:
   );
 }
 
-const gotText = (e: Exchange) => <b className={tones[e.outcome]}>{e.outcome === "failed" ? `got ${verdict(e).got}` : verdict(e).got}</b>;
+const gotText = (e: Exchange) => <Said tone={tones[e.outcome]}>{e.outcome === "failed" ? `got ${verdict(e).got}` : verdict(e).got}</Said>;
 
 function FixedItem({ item, index, before, named }: About & { item: Fixed }) {
   const e = item.exchange;
@@ -290,9 +286,9 @@ function RunItem({ run, project, session, before, openAtFirst }: Omit<About, "in
       <span className="node">
         <Coil of={run.count} />
       </span>
-      <button type="button" aria-expanded="false" title="Show them" onPointerEnter={() => ask(path)} onClick={() => startTransition(() => setOpen(true))}>
+      <button type="button" className="bare" aria-expanded="false" title="Show them" onPointerEnter={() => ask(path)} onClick={() => startTransition(() => setOpen(true))}>
         {count(run.count)} answered as expected
-        <Faces project={project} of={run.resources.map((name) => ({ name }))} most={6} />
+        <Faces of={run.resources.map((name) => ({ name }))} most={6} />
       </button>
     </li>
   );
@@ -325,14 +321,14 @@ function Passed({ exchange: e, before }: { exchange: Exchange; before: number })
     <li className="passed">
       <Time at={e.created_at} before={before} />
       <span className="node">
-        <Face project={e.project} resource={e.resource} outcome={e.outcome} size={28} />
+        <Face name={e.resource} tone={tones[e.outcome]} size={28} />
       </span>
       <div>
-        <button type="button" aria-expanded={open} onClick={() => startTransition(() => setOpen(!open))}>
+        <button type="button" className="bare" aria-expanded={open} onClick={() => startTransition(() => setOpen(!open))}>
           <Why>{e.why}</Why>
           <RequestLine of={e} />
           {e.duration_ms >= slow && <small>{duration(e.duration_ms)}</small>}
-          <b className="pass">{e.status}</b>
+          <Said tone="pass">{e.status}</Said>
         </button>
         {open && <ExchangeDetails id={e.id} />}
       </div>
@@ -348,7 +344,7 @@ function Sending({ exchange: e }: { exchange: Exchange }) {
     <Moment at={e.created_at} exchange={e}>
       <Facts>
         <Where exchange={e} named={false} />
-        <b className="running">waiting for {duration(waited)}</b>
+        <Said tone="running">waiting for {duration(waited)}</Said>
       </Facts>
     </Moment>
   );

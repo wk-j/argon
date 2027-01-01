@@ -1,11 +1,8 @@
+import { ArrowLink, Brand, Cast, Helium, LiveStatus, Loading, LookMenu, Notice, Shell, View, Views } from "@wk-j/helium";
 import { Suspense, useMemo, useState, ViewTransition } from "react";
-import { CastContext, castOf, Creatures } from "../components/face";
-import { SearchBox } from "../components/field";
-import { ArrowLink, Link } from "../components/link";
-import { Loading, Notice } from "../components/notice";
 import type { Exchange, Info, Session } from "../lib/api";
-import { plural, projectPath } from "../lib/format";
-import { usedBy } from "../lib/history";
+import { projectPath } from "../lib/format";
+import { namesOf, usedBy } from "../lib/history";
 import { ask, type Connection, type Place, Shown, useApi, useArrival, useLive, usePlace } from "../lib/hooks";
 import { weekOf } from "../lib/week";
 import { ComparePage } from "../pages/compare";
@@ -19,9 +16,9 @@ import { RequestPage } from "../pages/request";
 import { StoryPage } from "../pages/story";
 import { TimelinePage } from "../pages/timeline";
 import { TurnPage } from "../pages/turn";
-import { LiveHead } from "./live-head";
-import { LookMenu } from "./look-menu";
+import { LiveTitle, PauseButton } from "./live-title";
 import { parse, viewOf, views } from "./route";
+import { SearchBox } from "./search-box";
 import { SessionList } from "./session-list";
 import { SessionMenu } from "./session-menu";
 import { WeekPicker } from "./week-picker";
@@ -47,21 +44,31 @@ export function App() {
     );
   return (
     <Shown value={place}>
-      {/* A page fades in over the one before it. New requests appear on it without that. */}
-      <ViewTransition default={arriving ? "auto" : "none"}>
-        <div className="app" aria-busy={pending}>
-          <Creatures />
-          <Suspense fallback={<Loading />}>
-            <Shell place={place} query={query} onQuery={setQuery} connection={connection} />
-          </Suspense>
-        </div>
-      </ViewTransition>
+      <Helium>
+        {/* A page fades in over the one before it. New requests appear on it without that. */}
+        <ViewTransition default={arriving ? "auto" : "none"}>
+          <div className="app">
+            <Suspense fallback={<Loading />}>
+              <Page place={place} pending={pending} query={query} onQuery={setQuery} connection={connection} />
+            </Suspense>
+          </div>
+        </ViewTransition>
+      </Helium>
     </Shown>
   );
 }
 
-function Shell(props: { place: Place; query: string; onQuery: (q: string) => void; connection: Connection }) {
-  const { place, query, onQuery, connection } = props;
+interface PageProps {
+  place: Place;
+  /** Another page is loading. */
+  pending: boolean;
+  query: string;
+  onQuery: (q: string) => void;
+  connection: Connection;
+}
+
+/** The page that the address asks for, and what stands around it. */
+function Page({ place, pending, query, onQuery, connection }: PageProps) {
   const route = parse(place.path);
   const about = route.page === "request" || route.page === "turn" ? route.id : route.page === "compare" ? route.b : undefined;
   const aboutPath = about ? `/api/exchanges/${about}` : null;
@@ -72,7 +79,6 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   const { data: matches } = useApi<Session[]>(query ? `/api/sessions?q=${encodeURIComponent(query)}` : null);
   const { data: exchange } = useApi<Exchange>(aboutPath);
   useArrival(place);
-  const cast = useMemo(() => castOf(all ?? []), [all]);
   const [pausedAt, setPausedAt] = useState<number>(); // of the Live page
 
   const sessionId = route.page === "session" ? route.id : exchange?.session_id;
@@ -82,20 +88,18 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   const projects = [...new Set(all?.map((s) => s.project))];
   const page = route.page === "home" && projects.length === 1 ? "project" : route.page;
   const project = route.page === "project" ? route.name : page === "project" ? projects[0] : session?.project;
-  const own = all?.filter((s) => s.project === project) ?? [];
-  const listed = query ? matches?.filter((s) => s.project === project) : own;
+  const own = useMemo(() => all?.filter((s) => s.project === project) ?? [], [all, project]);
+  const cast = useMemo(() => namesOf(own), [own]);
   const inProject = page === "project" || page === "session" || about !== undefined;
   const single = page === "project" && own.length === 1 ? own[0] : undefined; // a project of one session is that session
   const open = route.page === "session" ? session : single;
   // What was searched for is a list of requests, so it is shown as one.
   const view = query ? "endpoints" : viewOf(place.search, page === "project");
   const week = weekOf(place.search);
-  const since = Math.min(...own.map((s) => s.started_at));
   const viewed = project !== undefined && own.length > 0 && (open !== undefined || page === "project");
   const live = route.page === "live" && all !== undefined && all.length > 0;
-  const install = info?.install && route.page === "home" && (
-    <ArrowLink to="/install">Install the CLI</ArrowLink>
-  );
+  const install = info?.install && route.page === "home" && <ArrowLink to="/install">Install the CLI</ArrowLink>;
+  const weekly = viewed && (view === "report" || view === "gaps");
 
   let content;
   if (route.page === "unknown") content = <Notice title="There is no such page" />;
@@ -106,7 +110,7 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
   else if (!all) content = <Notice title={error.message} />;
   else if (all.length === 0) content = <InstallPage info={info} first />;
   else if (live) content = <LivePage key={query} query={query} sessions={all} connection={connection} pausedAt={pausedAt} onPause={setPausedAt} />;
-  else if (page === "home") content = <Projects sessions={(query && matches) || all} query={query} install={install} />;
+  else if (page === "home") content = <Projects all={all} shown={(query && matches) || all} query={query} install={install} />;
   else if (viewed) {
     const about = open ? [open] : own;
     const key = `${open?.id ?? project} ${query}`;
@@ -123,72 +127,68 @@ function Shell(props: { place: Place; query: string; onQuery: (q: string) => voi
     );
 
   return (
-    <CastContext value={cast}>
-      <header className="top">
-        <div className="places">
-          <Link to="/" className="brand">
-            <img src="/icon.svg" alt="" width="20" height="20" />
-            argon
-          </Link>
-          {/* Its dot says whether this page is told of new requests. */}
-          <Link to="/live" className={`to-live ${connection}`} aria-current={route.page === "live" ? "page" : undefined} title="The requests of all projects, as they happen">
-            <span role="status">{connection === "offline" ? "Not connected" : "Live"}</span>
-          </Link>
-        </div>
-        <div className="bar">
-          {viewed ? (
-            <div className="head">
-              <h1 title={open?.title}>{open?.title ?? "All sessions"}</h1>
-              {open && <SessionMenu key={open.id} session={open} />}
-            </div>
-          ) : live ? (
-            <LiveHead sessions={all} pausedAt={pausedAt} onPause={setPausedAt} />
+    <Cast names={cast}>
+      <Shell
+        brand={<Brand to="/" name="argon" icon={<img src="/icon.svg" alt="" width="20" height="20" />} />}
+        status={
+          // Its dot says whether this page is told of new requests.
+          <LiveStatus to="/live" state={connection} current={route.page === "live"} title="The requests of all projects, as they happen">
+            {connection === "offline" ? "Not connected" : "Live"}
+          </LiveStatus>
+        }
+        title={viewed ? (open?.title ?? "All sessions") : live ? <LiveTitle sessions={all} pausedAt={pausedAt} /> : undefined}
+        up={
+          viewed
+            ? open && !single && <ArrowLink to={projectPath(open.project)} back>{open.project}</ArrowLink>
+            : session && <ArrowLink to={`/session/${session.id}`} back>{session.title}</ArrowLink>
+        }
+        search={<SearchBox value={query} onChange={onQuery} />}
+        tools={
+          <>
+            {live && <PauseButton pausedAt={pausedAt} onPause={setPausedAt} />}
+            <LookMenu />
+          </>
+        }
+        views={
+          viewed &&
+          (query ? (
+            <p className="matching">Requests that match “{query}”</p>
           ) : (
-            session && (
-              <ArrowLink to={`/session/${session.id}`} back>
-                <span>{session.title}</span>
-              </ArrowLink>
-            )
-          )}
-          {page === "project" && install}
-          <SearchBox value={query} onChange={onQuery} />
-          <LookMenu />
-        </div>
-        {viewed && (
-          <nav className="views" aria-label="Views">
-            {open && !single && (
-              // Where there is room, the list of sessions is beside the page.
-              <Link to={projectPath(open.project)} className="up">
-                {open.project}
-              </Link>
-            )}
-            {query ? (
-              <span>Requests that match “{query}”</span>
-            ) : (
-              views.map(
+            <Views label="Views">
+              {views.map(
                 ([key, label], i) =>
                   (key !== "report" || page === "project") && (
-                    <Link key={key} to={i ? `${place.path}?view=${key}` : place.path} aria-current={key === view || (key === "report" && view === "gaps") ? "page" : undefined}>
+                    <View key={key} to={i ? `${place.path}?view=${key}` : place.path} current={key === view || (key === "report" && view === "gaps")}>
                       {label}
-                    </Link>
+                    </View>
                   ),
-              )
-            )}
-            {(view === "report" || view === "gaps") && <WeekPicker path={place.path} week={view === "report" ? week : undefined} since={since} />}
-          </nav>
-        )}
-      </header>
-      <main className="layout" data-page={page}>
-        {all && all.length > 0 && inProject && (
-          <nav className="sidebar list" aria-label="Sessions">
-            {project && own.length > 0 && <h2>{project}</h2>}
-            {query && listed && <p className="matches">{plural(listed.length, "session")} with a match</p>}
-            {project && listed && <SessionList project={project} all={own} listed={listed} current={single?.id ?? (page === "project" ? "all" : session?.id)} />}
-          </nav>
-        )}
-        {live && <div className="margin" />}
-        <div className="content">{content}</div>
-      </main>
-    </CastContext>
+              )}
+            </Views>
+          ))
+        }
+        actions={
+          viewed && (
+            <>
+              {weekly && <WeekPicker path={place.path} week={view === "report" ? week : undefined} since={Math.min(...own.map((s) => s.started_at))} />}
+              {page === "project" && install}
+              {open && <SessionMenu key={open.id} session={open} />}
+            </>
+          )
+        }
+        sidebar={
+          live ? (
+            <div /> // the names of the projects stand there
+          ) : (
+            inProject && project !== undefined && own.length > 0 && (
+              <SessionList project={project} all={own} matches={query ? matches?.filter((s) => s.project === project) : undefined} current={single?.id ?? (page === "project" ? "all" : session?.id)} />
+            )
+          )
+        }
+        sidebarBelow={page === "project"}
+        busy={pending}
+      >
+        {content}
+      </Shell>
+    </Cast>
   );
 }

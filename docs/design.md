@@ -244,36 +244,44 @@ knows who asks. Each gap is a button that copies the task to try it.
 
 ### Components
 
+The page is made with [helium](https://github.com/wk-j/helium), a library of components that began as part of argon. It
+has the top bar, lists, buttons, menus, creatures, lines, surfaces, themes and fonts. Its
+[gallery](https://wk-j.github.io/helium/) shows each one with its code, so look there first.
+
+argon uses helium as it is packed in `web/vendor`, so a build needs nothing from elsewhere. To take a newer one, in
+helium and then here:
+
+```sh
+npm pack --pack-destination ../argon/web/vendor
+cd ../argon/web && npm install ./vendor/wk-j-helium-0.1.0.tgz
+```
+
 `web/src` has four layers, and each imports only from those before it:
 
 1. `lib/`: data, words and measures, without any markup.
-2. `components/`: what pages are made of. A component knows no page, and gets all it shows from its props.
+2. `components/`: what only argon needs, such as how a check or a hidden secret is shown. A component knows no page, and
+   gets all it shows from its props.
 3. `pages/`: one file for each page, and more where a part of it is large. A page never imports another page.
-4. `shell/`: what stays while pages change: the top bar, the sessions at the side, and the menus.
+4. `shell/`: what stays while pages change: what is in the top bar, the sessions at the side, and the menus.
 
 The styles of a component are in a file of the same name beside it. CSS layers have the same order (`base`, `components`,
-`pages`, `shell`), so a page can place a component without a stronger selector, and no file has to be loaded before
-another. What differs from place to place is a prop, or a variable such as `--rim` that the place sets. The outcome is a
-class (`pass`, `fail`, `quiet`, `blocked`, `running`) that sets `--text`, `--bg` and `--line`, so no component lists the
-outcomes.
+`pages`, `shell`), and those of helium come before them. So a page can place a component without a stronger selector.
+What belongs to helium has names that begin with `he-`, as do the variables for its surfaces: `--he-sheet`, `--he-opened`,
+`--he-well`. The outcome is an attribute, `data-tone` (`pass`, `fail`, `quiet`, `blocked`, `running`), that sets
+`--he-text`, `--he-bg` and `--he-line` for all that is in it, so no component lists the outcomes.
 
-What is needed is often there already:
+These are argon's own:
 
 | For | Components |
 | --- | --- |
-| Going somewhere | `Link`, `ArrowLink` |
-| Doing something | `IconButton`, `Press`, `Segments`, `Actions`, `Menu`, `SearchBox`, `FilterField` |
-| Handing it to an agent | `HandOver`, `AllWell`, `CopyForAgent`, `CopyButton` |
-| Naming a request | `Why`, `RequestLine`, `Facts`, `Safe`, `Face`, `Faces` |
-| What became of it | `ResultPill`, `Pill`, `Verdict`, `Change`, `HowOpen`, `OpenLine` |
-| What was sent and received | `ExchangeDetails`, `CheckSummary`, `Proof`, `HeaderList`, `BodyText`, `Diff` |
-| The parts of a page | `PageHead`, `QuestionHead`, `Part`, `Pair`, `ListAndPage`, `Row`, `Foot`, `RailFoot` |
-| Surfaces | `Block`, `Well`, `Problem` |
-| Lines | `Threads`, `Thread`, `Beads`, `Coil`, `Track`, `Trend` |
-| Numbers and notes | `Stats`, `Stat`, `Caption`, `Tag` |
-| Nothing to show yet | `Notice`, `Loading`, `Failure`, `More` |
+| Handing it to an agent | `CopyForAgent` |
+| Naming a request | `Why`, `RequestLine`, `Safe`, `QuestionHead` |
+| What became of it | `Verdict`, `Change`, `HowOpen`, `OpenLine` |
+| What was sent and received | `ExchangeDetails`, `CheckSummary`, `Proof`, `HeaderList`, `BodyText`, `Differences` |
+| The foot of a page with lines | `RailFoot` |
+| An error | `Failure` |
 
-A `button` needs no component: the element itself has the style, and `.button` gives it to a link.
+A page with a drawing that fills the sheet, such as Story, has the class `bleed`.
 
 ### Style
 
@@ -281,8 +289,9 @@ The page has no boxes. It has three surfaces, each lighter than the one it lies 
 opened on the sheet. A chosen row has a bold name and the colour of the surface it opened, and runs into it, so session,
 endpoint and requests read as one shape. The top bar is the top of the sheet, not a strip above it. On its left is where
 one can go from every page: the projects, and Live, whose dot also says whether the page is connected. On its right is
-what one can do: search, and choose a theme. Between them is the name of the open session, with a menu for what is known
-of it, pinning and deleting. How to install the CLI is on the page of the projects.
+what one can do: search, and choose a theme. Between them is the name of the open session. Below it are the views, and at
+their right a menu for what is known of the session, pinning and deleting. How to install the CLI is on the page of the
+projects.
 
 Each resource of a project has a creature, so it is found in any list without reading. Its face shows how the resource
 did: awake, upset when the answer was wrong, asleep when there was none, looking up while it is waited for, looking away
@@ -293,8 +302,8 @@ Every line and shape says something: how long a coil is, how many requests passe
 often it was tried; how tall a mark on the timeline is, how long the answer took. Each page has one large button, and the
 lines lead to it.
 
-The fonts are Bai Jamjuree Taper and M PLUS Code Taper, served by argon itself. `scripts/fonts.py` makes them: figures
-get equal widths, since a running timer would shake without them.
+The fonts are Bai Jamjuree Taper and M PLUS Code Taper. They come with helium and are served by argon itself. Their
+figures have equal widths, since a running timer would shake without them.
 
 The style is H in [ui/](ui/) with the sheet of J, the chosen rows of M, and less text: the page says each thing once,
 and in lists only what is out of the ordinary. The rest is in the title of a row and on the page of a request. No link is
@@ -309,8 +318,7 @@ address and the scroll position change together with the page.
 
 There are six themes, each for light and dark: Argon, Paper, Slate, Moss, Plum and Contrast. Argon applies until another
 is chosen. The button beside the search chooses one, and light, dark or what the system says. The choice stays in the
-browser. A theme is a block of colours in
-`web/src/themes.css` and its name in `web/src/shell/look-menu.tsx`; it changes no layout. What passed, failed or got no response
+browser. The themes come with helium. A theme changes only colours, and no layout. What passed, failed or got no response
 keeps its colour in all of them. Text needs a contrast of 4.5:1 on every surface, and 7:1 in Contrast.
 
 The page can pin and delete sessions; it changes nothing else. Bodies are always shown as text, never HTML, under a

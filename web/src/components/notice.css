@@ -1,8 +1,0 @@
-@layer components {
-  .notice { display: grid; align-content: start; justify-items: start; gap: 12px; max-width: 640px; padding: 28px 24px; }
-  .notice h2 { font-size: 17px; }
-  .notice p { color: var(--color-text-secondary); }
-  .notice h3 { margin-top: 8px; font-size: 14px; }
-  .loading { padding: 20px 24px; color: var(--color-text-secondary); animation: appear 0s 0.3s both; }
-  @keyframes appear { from { visibility: hidden; } }
-}

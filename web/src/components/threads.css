@@ -1,8 +1,0 @@
-@layer components {
-  .threads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-  .thread { fill: none; stroke: var(--line); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-  .thread.gap, .thread.dotted { stroke-width: 3; stroke-dasharray: 0.1 8.5; }
-  .thread.gap { stroke: var(--color-text-secondary); }
-  .halo { fill: none; stroke: var(--sheet); stroke-width: 10; }
-  .bead { fill: var(--line); stroke: var(--sheet); stroke-width: 2.4; }
-}

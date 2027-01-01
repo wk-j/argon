@@ -1,3 +1,4 @@
+import { Button, Pair, Well } from "@wk-j/helium";
 import { useState } from "react";
 import { type Body, type Headers, request } from "../lib/api";
 import { bytes, tones } from "../lib/format";
@@ -54,8 +55,7 @@ export function BodyText({ body, empty }: { body: Body; empty?: string }) {
       {body.cut && !showFull && (
         <div className="body-cut">
           The start of {bytes(body.size)}.
-          <button
-            type="button"
+          <Button
             onClick={() =>
               request(`/api/bodies/${body.hash}`)
                 .then((r) => r.text())
@@ -63,7 +63,7 @@ export function BodyText({ body, empty }: { body: Body; empty?: string }) {
             }
           >
             Show all of it
-          </button>
+          </Button>
           {error}
         </div>
       )}
@@ -77,18 +77,18 @@ export function Proof({ id }: { id: number }) {
   if (!e || (!e.request_body.hash && !e.response_body.hash)) return null;
   return (
     <div className="proof">
-      {e.request_body.hash && (
-        <section>
-          <h4>Sent</h4>
-          <BodyText body={e.request_body} />
-        </section>
-      )}
-      {e.response_body.hash && (
-        <section className={tones[e.outcome]}>
-          <h4>Answered</h4>
-          <BodyText body={e.response_body} />
-        </section>
-      )}
+      <Pair>
+        {e.request_body.hash && (
+          <Well title="Sent">
+            <BodyText body={e.request_body} />
+          </Well>
+        )}
+        {e.response_body.hash && (
+          <Well title="Answered" tone={e.outcome === "passed" ? undefined : tones[e.outcome]}>
+            <BodyText body={e.response_body} />
+          </Well>
+        )}
+      </Pair>
     </div>
   );
 }

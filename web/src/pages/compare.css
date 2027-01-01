@@ -1,4 +1,10 @@
 @layer pages {
+  /* A try is only a number and a time, and the two sides need the room. */
+  @media (min-width: 1101px) {
+    .he-list-and-page:has(.compared) { grid-template-columns: 264px minmax(0, 1fr); }
+  }
+  .compared-title { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+  .compared-title > code { font-size: inherit; overflow-wrap: anywhere; }
   .compared { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 15px; }
   .compared > span:nth-child(2) { flex: 1; font-size: 12px; font-weight: 400; color: var(--color-text-secondary); white-space: pre; }
 }

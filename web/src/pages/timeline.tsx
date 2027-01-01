@@ -1,12 +1,8 @@
+import { ArrowLink, Button, Caption, Face, Foot, IconButton, Notice, Press, Said } from "@wk-j/helium";
 import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { Proof } from "../components/body";
-import { Press } from "../components/button";
-import { Face } from "../components/face";
-import { Foot } from "../components/foot";
-import { ArrowLink } from "../components/link";
-import { Notice } from "../components/notice";
 import { QuestionHead } from "../components/question-head";
-import { Caption, RequestLine, Why } from "../components/text";
+import { RequestLine, Why } from "../components/text";
 import { Verdict } from "../components/verdict";
 import type { Cell, Outcome, Session, Stretch, TimelineData, Trouble } from "../lib/api";
 import { count, date, duration, minute, plural, resourceName, sameDay, span, time, tones } from "../lib/format";
@@ -89,7 +85,7 @@ export function TimelinePage({ project, session }: { project: string; session?: 
     for (const t of [next, previous]) if (t) ask(`/api/exchanges/${t.id}`);
     const onKey = (event: KeyboardEvent) => {
       const to = { ArrowRight: next, ArrowLeft: previous }[event.key];
-      if (!to || event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement || (event.target as Element).closest?.("[popover]")) return;
+      if (!to || event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement || (event.target as Element).closest?.("[popover], dialog")) return;
       event.preventDefault();
       go(to);
     };
@@ -168,7 +164,7 @@ export function TimelinePage({ project, session }: { project: string; session?: 
   };
 
   return (
-    <div className="timeline">
+    <div className="timeline bleed">
       {/* biome-ignore lint: the arrow keys do what a click does */}
       <div className="clock" ref={box} style={{ height: bottom + foot }} data-held={held && ""} onClick={choose} onPointerDown={grab} onPointerMove={pull} onPointerUp={letGo} onPointerCancel={letGo}>
         <ul style={{ top: head, width: left }}>
@@ -176,7 +172,7 @@ export function TimelinePage({ project, session }: { project: string; session?: 
             const outcome: Outcome = r.failed ? "failed" : r.no_response ? "no_response" : r.blocked ? "blocked" : "passed";
             return (
               <li key={r.resource} className={outcome === "passed" ? undefined : "troubled"} title={`${r.resource}: ${plural(r.total, "request")}, ${count(r.failed)} failed, ${count(r.no_response)} without a response`}>
-                <Face project={project} resource={r.resource} outcome={outcome} size={28} />
+                <Face name={r.resource} tone={tones[outcome]} size={28} />
                 <span>{resourceName(r.resource)}</span>
                 <small>{count(r.total)}</small>
               </li>
@@ -188,31 +184,31 @@ export function TimelinePage({ project, session }: { project: string; session?: 
         <Hand x={hand} bottom={bottom} id={point.id} at={held && timeAt(data, (held.x - left) / pitch)} />
       </div>
       {rows.length < data.rows.length && (
-        <button type="button" className="unfold" onClick={() => setUnfolded(true)}>
-          {plural(data.rows.length - rows.length, "more resource")}
-        </button>
+        <div className="unfold">
+          <Button onClick={() => setUnfolded(true)}>{plural(data.rows.length - rows.length, "more resource")}</Button>
+        </div>
       )}
       <Pointed id={point.id} />
-      <Foot className="steps">
+      <Foot>
         {troubles.length === 0 ? (
           <Caption title="Everything was answered as expected" note={`${plural(data.rows.reduce((sum, r) => sum + r.total, 0), "request")} to ${plural(data.rows.length, "resource")}`} />
         ) : (
-          <>
+          <div className="steps">
             <Caption
               title={place < 0 ? plural(troubles.length, "failure") : `Failure ${count(place + 1)} of ${count(troubles.length)}`}
               note={`in ${plural(new Set(troubles.map((t) => t.row)).size, "resource")}`}
             />
-            <Press icon="previous" small aria-label="Previous failure" disabled={!previous} onClick={() => previous && go(previous)} />
-            <Press icon="next" aria-label="Next failure" title="Or press →" disabled={!next} onClick={() => next && go(next)} />
+            <IconButton icon="previous" label="Previous failure" size={18} disabled={!previous} onClick={() => previous && go(previous)} />
+            <Press icon="next" label="Next failure" title="Or press →" disabled={!next} onClick={() => next && go(next)} />
             {next ? (
-              <div className={`coming ${tones[next.outcome]}`}>
-                <Face project={project} resource={data.rows[next.row]!.resource} outcome={next.outcome} size={40} ringed />
+              <div className="coming" data-tone={tones[next.outcome]}>
+                <Face name={data.rows[next.row]!.resource} tone={tones[next.outcome]} size={40} ringed />
                 <Caption title={<Why>{next.why}</Why>} note={<Later from={point.id} to={next.at} />} />
               </div>
             ) : (
               <div className="coming">That was the last one</div>
             )}
-          </>
+          </div>
         )}
       </Foot>
     </div>
@@ -300,7 +296,7 @@ function Clock({ data, rows, left, width }: { data: TimelineData; rows: number; 
             const half = c.outcome === "passed" || c.outcome === "sending" ? Math.min(9, 1.5 + Math.log10(Math.max(1, c.slowest)) * 2) : 13;
             paths.set(c.outcome, `${paths.get(c.outcome) ?? ""}M${x(c.column).toFixed(1)} ${(y - half).toFixed(1)}v${(half * 2).toFixed(1)}`);
           }
-          return [...paths].map(([outcome, d]) => <path key={`${r.resource} ${outcome}`} className={`ticks ${tones[outcome]}`} d={d} strokeWidth={Math.min(3.4, pitch * (outcome === "passed" ? 0.52 : 0.68))} />);
+          return [...paths].map(([outcome, d]) => <path key={`${r.resource} ${outcome}`} className="ticks" data-tone={tones[outcome]} d={d} strokeWidth={Math.min(3.4, pitch * (outcome === "passed" ? 0.52 : 0.68))} />);
         })}
       </svg>
     );
@@ -344,12 +340,12 @@ function Pointed({ id }: { id: number }) {
                   expected <b>{expected}</b>
                 </>
               )}{" "}
-              got <b className="fail">{got}</b>
+              got <Said tone="fail">{got}</Said>
             </p>
           ) : (
             e.outcome === "passed" && (
               <p className="scores">
-                <b className="pass">{e.status}</b>
+                <Said tone="pass">{e.status}</Said>
               </p>
             )
           )

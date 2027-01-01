@@ -1,18 +1,11 @@
+import { ArrowLink, Caption, Face, HandOver, Icon, Link, Notice, NothingToHandOver, Thread, Threads, toRail, useCopy } from "@wk-j/helium";
 import { Fragment } from "react";
-import { useCopy } from "../components/copy";
-import { Face } from "../components/face";
-import { RailFoot } from "../components/foot";
-import { AllWell, HandOver } from "../components/hand-over";
-import { Icon } from "../components/icon";
-import { ArrowLink, Link } from "../components/link";
-import { Notice } from "../components/notice";
-import { Caption } from "../components/text";
-import { Thread, Threads } from "../components/threads";
+import { RailFoot } from "../components/rail-foot";
 import type { Asked } from "../lib/api";
-import { count, plural, projectPath, resourceName, short } from "../lib/format";
+import { count, plural, projectPath, resourceName, short, tones } from "../lib/format";
 import { firstMissing, gapTask, kinds, missing } from "../lib/gaps";
 import { useApi, useMeasure } from "../lib/hooks";
-import { railFrom, toRail } from "../lib/rails";
+import { railFrom } from "../lib/rails";
 import { capital, words } from "../lib/words";
 import "./gaps.css";
 
@@ -58,7 +51,7 @@ export function GapsPage({ project, sessions }: { project: string; sessions: num
   const [first] = gaps;
   const only = first?.kinds.every((k, i) => i === 0 || !k?.count);
   return (
-    <div className="report">
+    <div className="report bleed">
       <div className="gaps" ref={box}>
         <header>
           <ArrowLink to={`${projectPath(project)}?view=report`} back>Report</ArrowLink>
@@ -81,14 +74,14 @@ export function GapsPage({ project, sessions }: { project: string; sessions: num
             const open = a.kinds.some((k) => k?.open);
             return (
               <li key={a.resource}>
-                <Face project={project} resource={a.resource} outcome={open ? "failed" : n > 1 ? "blocked" : "passed"} size={40} />
+                <Face name={a.resource} tone={tones[open ? "failed" : n > 1 ? "blocked" : "passed"]} size={40} />
                 <h3 title={a.resource}>{resourceName(a.resource)}</h3>
                 {a.kinds.map((k, i) => (
                   <span key={kinds[i]![0]} data-cell>
                     {k && (k.count ? <AskedBead kind={k} name={kinds[i]![0]} /> : <Hole resource={a.resource} kind={i} />)}
                   </span>
                 ))}
-                <small className={n ? "missing" : "pass"}>{n ? `${n} never asked` : "all asked"}</small>
+                <small className="toned" data-tone={n ? "quiet" : "pass"}>{n ? `${n} never asked` : "all asked"}</small>
               </li>
             );
           })}
@@ -103,10 +96,11 @@ export function GapsPage({ project, sessions }: { project: string; sessions: num
             const start = cells[0] && Math.max(Math.abs(row.name.y - cells[0].y) < 20 ? row.name.to + 12 : 18, cells[0].x - 62);
             return (
               <Fragment key={a.resource}>
-                {cells[0] && <Thread tone={cells[0].count ? "running" : "gap"} d={`M${start} ${cells[0].y}H${cells[0].x}`} />}
-                {cells.slice(1).map((c, i) => (
-                  <Thread key={c.x} tone={c.count && cells[i]!.count ? "running" : "gap"} d={`M${cells[i]!.x} ${c.y}H${c.x}`} />
-                ))}
+                {cells[0] && <Thread tone={cells[0].count ? "running" : "soft"} dotted={!cells[0].count} d={`M${start} ${cells[0].y}H${cells[0].x}`} />}
+                {cells.slice(1).map((c, i) => {
+                  const solid = c.count > 0 && cells[i]!.count > 0;
+                  return <Thread key={c.x} tone={solid ? "running" : "soft"} dotted={!solid} d={`M${cells[i]!.x} ${c.y}H${c.x}`} />;
+                })}
                 {missing(a) > 0 && <Thread tone="quiet" dotted d={toRail(row.said.to + 12, y, rail, y + 22)} />}
               </Fragment>
             );
@@ -124,7 +118,7 @@ export function GapsPage({ project, sessions }: { project: string; sessions: num
             <HandOver text={`About the API of argon project "${project}".\n${gapTask(gaps)}`} note={`${plural(total, "gap")} to try`} />
           </>
         ) : (
-          <AllWell note={plural(data.reduce((sum, a) => sum + a.requests, 0), "request")} />
+          <NothingToHandOver note={plural(data.reduce((sum, a) => sum + a.requests, 0), "request")} />
         )}
       </RailFoot>
     </div>
@@ -147,8 +141,8 @@ function Hole({ resource, kind }: { resource: string; kind: number }) {
   const [name, , what] = kinds[kind]!;
   const [state, copy] = useCopy(`Nobody has asked ${resource} yet about ${what}. Look at what was sent before with "argon list --text ${resource}", then try it with "argon send", with --why for the question and --expect for the status that the API should answer.`);
   return (
-    <button type="button" className="hole-button" onClick={copy} aria-label={`${name}: nobody asked. Copy a task for the agent`} title={state || `${name}: nobody asked. Click to copy a task for the agent.`}>
-      {state === "Copied" && <Icon name="pass" size={18} />}
+    <button type="button" className="hole-button" onClick={copy} aria-label={`${name}: nobody asked. Copy a task for the agent`} title={{ "": `${name}: nobody asked. Click to copy a task for the agent.`, copied: "Copied", failed: "Could not copy" }[state]}>
+      {state === "copied" && <Icon name="pass" size={18} />}
     </button>
   );
 }

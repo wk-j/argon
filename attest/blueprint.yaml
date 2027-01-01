@@ -39,7 +39,7 @@ items:
       จับโค้ดที่ build ได้เฉพาะเครื่องนี้, checksum ที่ไม่ตรง และไฟล์ที่ข้างในเป็นเวอร์ชันอื่น
     require_exec: true
     command: node attest/checks.mjs builds
-    watch_paths: [go.mod, go.sum, Makefile, "cmd/**/*", "internal/**/*", "scripts/**/*", "web/src/**/*", "web/public/**/*", "web/*.json", web/index.html, web/vite.config.ts, attest/checks.mjs]
+    watch_paths: [go.mod, go.sum, Makefile, "cmd/**/*", "internal/**/*", "scripts/**/*", "web/src/**/*", "web/public/**/*", "web/vendor/**/*", "web/*.json", web/index.html, web/vite.config.ts, attest/checks.mjs]
     reports:
       - { path: attest/reports/builds.json, format: attest-json, required: true }
     assertions:
@@ -57,7 +57,7 @@ items:
     depends_on: [builds]
     require_exec: true
     command: node attest/checks.mjs pages
-    watch_paths: ["internal/server/**/*", "internal/store/**/*", "internal/compare/**/*", "web/src/**/*", "web/public/**/*", web/index.html, attest/checks.mjs]
+    watch_paths: ["internal/server/**/*", "internal/store/**/*", "internal/compare/**/*", "web/src/**/*", "web/public/**/*", "web/vendor/**/*", web/index.html, attest/checks.mjs]
     reports:
       - { path: attest/reports/pages.json, format: attest-json, required: true }
     assertions:
@@ -75,7 +75,7 @@ items:
     depends_on: [builds]
     require_exec: true
     command: node attest/checks.mjs scroll
-    watch_paths: ["web/src/**/*", attest/checks.mjs]
+    watch_paths: ["web/src/**/*", "web/vendor/**/*", attest/checks.mjs]
     reports:
       - { path: attest/reports/scroll.json, format: attest-json, required: true }
     assertions:
@@ -150,7 +150,7 @@ items:
     depends_on: [builds]
     require_exec: true
     command: node attest/checks.mjs deployed
-    watch_paths: [go.mod, go.sum, Dockerfile, "cmd/**/*", "internal/**/*", "scripts/**/*", "web/src/**/*", "web/public/**/*", "web/*.json", web/index.html, attest/checks.mjs]
+    watch_paths: [go.mod, go.sum, Dockerfile, "cmd/**/*", "internal/**/*", "scripts/**/*", "web/src/**/*", "web/public/**/*", "web/vendor/**/*", "web/*.json", web/index.html, attest/checks.mjs]
     reports:
       - { path: attest/reports/deployed.json, format: attest-json, required: true }
     assertions:

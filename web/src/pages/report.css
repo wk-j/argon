@@ -1,33 +1,33 @@
 @layer pages {
   .report { display: flex; flex-direction: column; font-variant-numeric: proportional-nums; }
   .findings { position: relative; flex: 1 0 auto; padding: 14px 24px 10px; }
-  .findings > .threads { z-index: 0; }
+  .findings > .he-threads { z-index: 0; }
   .findings > header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 14px 48px; padding: 8px 8px 0; }
   .findings h2 { font-size: 31px; line-height: 1.24; text-wrap: balance; }
   .findings > header h2 { flex: 1 1 420px; max-width: 640px; }
   .findings > section { display: grid; grid-template-columns: 50px minmax(0, 300px) minmax(0, 1fr); column-gap: 22px; align-items: start; margin-top: 46px; padding: 0 96px 0 6px; color: var(--color-text-primary); }
-  .findings > section > .face { margin-top: 4px; }
+  .findings > section > .he-face { margin-top: 4px; }
   .findings > section > [data-drawing] { min-width: 0; margin-left: 42px; }
-  .findings > section svg:not(.face, .icon) { display: block; overflow: visible; }
+  .findings > section svg:not(.he-face, .he-icon) { display: block; overflow: visible; }
   .findings h3 { font-size: 21px; line-height: 1.28; text-wrap: balance; }
   .findings h3 + p { margin: 5px 0 4px; color: var(--color-text-secondary); font-size: 15px; overflow-wrap: anywhere; }
-  .findings text { fill: var(--color-text-primary); font: 700 15px var(--sans); }
-  .findings text:is(.pass, .fail, .quiet), .findings g:is(.pass, .fail) > text:not(.small) { fill: currentColor; font-size: 14px; }
+  .findings text { fill: var(--color-text-primary); font: 700 15px var(--he-sans); }
+  .findings text[data-tone], .findings g[data-tone] > text:not(.small) { fill: var(--he-text); font-size: 14px; }
   .findings text.small { fill: var(--color-text-secondary); font-size: 13.5px; font-weight: 400; }
   .findings text.large { font-size: 20px; }
-  .findings text.on-asked { fill: var(--sheet); }
-  .took { fill: none; stroke: var(--line); stroke-width: 5; stroke-linecap: round; opacity: 0.4; }
+  .findings text.on-asked { fill: var(--he-sheet); }
+  .took { fill: none; stroke: var(--he-line); stroke-width: 5; stroke-linecap: round; opacity: 0.4; }
   .hint { fill: none; stroke: var(--color-text-secondary); stroke-width: 2; stroke-dasharray: 0.1 5; stroke-linecap: round; }
-  .cut-out { fill: var(--sheet); }
+  .cut-out { fill: var(--he-sheet); }
   .asked { fill: var(--color-status-running-line); }
-  .hole { fill: var(--sheet); stroke: var(--color-text-secondary); stroke-width: 2.5; stroke-dasharray: 4 5.05; stroke-linecap: round; }
-  .cause { fill: var(--sheet); stroke: var(--color-status-fail-line); stroke-width: 4; }
+  .hole { fill: var(--he-sheet); stroke: var(--color-text-secondary); stroke-width: 2.5; stroke-dasharray: 4 5.05; stroke-linecap: round; }
+  .cause { fill: var(--he-sheet); stroke: var(--color-status-fail-line); stroke-width: 4; }
   .still-open > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 12px; height: 58px; }
-  .still-open > li > .face { margin-top: 1px; }
+  .still-open > li > .he-face { margin-top: 1px; }
   .still-open > li > .open-line { min-width: 0; padding-top: 4px; }
   .still-open > .more-open { display: block; height: 26px; padding-left: 46px; }
   .findings > .held { grid-template-columns: minmax(0, 200px) minmax(0, 1fr); align-items: center; margin-top: 58px; }
-  .held ul { --rim: 12px; position: relative; display: flex; justify-content: space-around; isolation: isolate; }
+  .held ul { --he-rim: 12px; position: relative; display: flex; justify-content: space-around; isolation: isolate; }
   .held ul::before { content: ""; position: absolute; z-index: -1; inset: 21px 0 auto; height: 4px; border-radius: 2px; background: var(--color-status-pass-line); }
   .held li { display: grid; justify-items: center; color: var(--color-text-secondary); font-size: 13.5px; }
   .held strong { margin-top: 8px; color: var(--color-text-primary); font-size: 15px; line-height: 1.3; }

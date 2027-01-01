@@ -1,7 +1,5 @@
-import type { ReactNode } from "react";
-import { classes } from "../lib/classes";
+import { Link } from "@wk-j/helium";
 import { target } from "../lib/format";
-import { Link } from "./link";
 import "./text.css";
 
 const hidden = /(\[REDACTED:[^\]\n]+\])/;
@@ -34,23 +32,10 @@ interface WhyProps {
   as?: "span" | "strong" | "h1" | "h2";
   /** Makes it a link. */
   to?: string;
-  className?: string;
   children: string;
 }
 
 /** The reason that an agent gave for a request. They write them in lower case; here each begins with a capital. */
-export function Why({ as: Tag = "span", to, className, children }: WhyProps) {
-  const name = classes("why", className);
-  return to === undefined ? <Tag className={name}>{children}</Tag> : <Link to={to} className={name}>{children}</Link>;
+export function Why({ as: Tag = "span", to, children }: WhyProps) {
+  return to === undefined ? <Tag className="why">{children}</Tag> : <Link to={to} className="why">{children}</Link>;
 }
-
-/** What else is known of something, in a line below its name. */
-export const Facts = ({ children }: { children: ReactNode }) => <p className="facts">{children}</p>;
-
-/** What is said beside a button or at the foot of a page, and a note on it. A live one is read out when it changes. */
-export const Caption = ({ title, note, live }: { title: ReactNode; note: ReactNode; live?: boolean }) => (
-  <p className="caption" aria-live={live ? "polite" : undefined}>
-    <strong>{title}</strong>
-    <span>{note}</span>
-  </p>
-);

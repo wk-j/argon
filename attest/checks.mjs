@@ -210,7 +210,7 @@ async function chrome() {
     const until = Date.now() + 10_000;
     let shown = "";
     while (Date.now() < until) {
-      shown = await inPage(() => document.querySelector(".content, .alone")?.textContent ?? "").catch(() => ""); // it may just be loading
+      shown = await inPage(() => document.querySelector(".he-sheet, .alone")?.textContent ?? "").catch(() => ""); // it may just be loading
       if (shown.includes(text)) return shown;
       await sleep(50);
     }
@@ -227,7 +227,7 @@ async function pages() {
     "Story ของ session": ["/session/1", "products can be searched"],
     "Timeline ของ session": ["/session/1?view=timeline", "Failure 1 of 4"],
     "Endpoints ของ session": ["/session/1?view=endpoints", "/v1/orders/{id}"],
-    "รายการ request ของ endpoint เดียว": ["/session/1?endpoint=GET%20%2Fv1%2Forders%2F%7Bid%7D", `order ${many} can be read`],
+    "รายการ request ของ endpoint เดียว": ["/session/1?endpoint=GET%20%2Fv1%2Forders%2F%7Bid%7D", `Order ${many} can be read`],
     "หน้าโปรเจกต์": ["/project/shop", "products can be searched"],
     "Report ของโปรเจกต์": ["/project/shop?view=report", "products can be searched"],
     "Blind spots ของโปรเจกต์": ["/project/shop?view=gaps", "of question nobody asked"],
@@ -258,7 +258,7 @@ async function scroll() {
   await open(`${url}/session/1?endpoint=GET%20%2Fv1%2Forders%2F%7Bid%7D`, `{ "path"`).catch(() => {}); // the newest opens after the list is there
   const seen = await inPage(async (many) => {
     const frame = () => new Promise(requestAnimationFrame);
-    const rows = document.querySelector(".steps-list").children;
+    const rows = document.querySelector(".he-folds").children;
     const page = document.documentElement;
     let height = page.scrollHeight;
     let count = rows.length;

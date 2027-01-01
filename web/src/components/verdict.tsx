@@ -1,3 +1,4 @@
+import { Said } from "@wk-j/helium";
 import type { ReactNode } from "react";
 import type { Exchange, LiveOpen } from "../lib/api";
 import { count, span, tones } from "../lib/format";
@@ -9,17 +10,17 @@ import "./verdict.css";
 export function Verdict({ exchange: e }: { exchange: Exchange }) {
   const { name, expected, got, more } = verdict(e);
   return (
-    <span className={`verdict ${tones[e.outcome]}`} title={e.error}>
+    <span className="verdict" title={e.error}>
       {name && <code>{name}</code>}
       {expected && (
         <span>
           expected <Safe text={expected} />
         </span>
       )}
-      <b>
+      <Said tone={tones[e.outcome]}>
         {e.outcome === "failed" && "got "}
         <Safe text={got} />
-      </b>
+      </Said>
       {e.outcome === "blocked" && <span>{e.error}</span>}
       {more > 0 && <span>and {more} more</span>}
     </span>
@@ -39,7 +40,14 @@ export function Change({ before, after }: { before: Exchange; after: Exchange })
     <span className="change">
       {pairs.slice(0, 2).map(({ name, from, to }) => (
         <span key={name}>
-          {name !== "status" && <code>{name}</code>} <code className={tones[before.outcome]}>{from}</code> → <code className="pass">{to}</code>
+          {name !== "status" && <code>{name}</code>}{" "}
+          <code className="toned" data-tone={tones[before.outcome]}>
+            {from}
+          </code>{" "}
+          →{" "}
+          <code className="toned" data-tone="pass">
+            {to}
+          </code>
         </span>
       ))}
     </span>
@@ -49,14 +57,14 @@ export function Change({ before, after }: { before: Exchange; after: Exchange })
 /** How long a question has been open, and what came of the last try. */
 export const HowOpen = ({ question: { since, tries, last }, now }: { question: LiveOpen; now: number }) => (
   <>
-    <b>
+    <b className="toned">
       <Safe text={verdict(last).got} />
     </b>{" "}
     {tries > 1 ? `for ${span(now - since)}, tried ${count(tries)} times` : `${span(now - since)} ago, not tried again`}
   </>
 );
 
-/** A question that is open, as the end of a line that goes on at its right. */
+/** A question that is open, as the end of a line that goes on at its right. It has the colour of what it is in. */
 export const OpenLine = ({ to, title, about }: { to: string; title: string; about: ReactNode }) => (
   <div className="open-line">
     <p>

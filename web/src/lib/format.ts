@@ -1,3 +1,4 @@
+import type { Tone } from "@wk-j/helium";
 import type { Exchange, Outcome, Session, Tally } from "./api";
 
 const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -90,8 +91,6 @@ export function result(e: Pick<Exchange, "outcome"> & { status?: number; state?:
   }
   return e.state === "interrupted" ? "Interrupted" : "No response";
 }
-
-export type Tone = "pass" | "fail" | "quiet" | "blocked" | "running";
 
 export const tones: Record<Outcome, Tone> = {
   passed: "pass",

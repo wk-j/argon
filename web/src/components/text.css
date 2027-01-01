@@ -1,14 +1,8 @@
 @layer components {
-  .hidden { padding: 0 7px; border-radius: 8px; background: var(--color-status-blocked-bg); color: var(--color-status-blocked-text); font: 600 11px/1.5 var(--sans); }
+  .hidden { padding: 0 7px; border-radius: 8px; background: var(--color-status-blocked-bg); color: var(--color-status-blocked-text); font: 600 11px/1.5 var(--he-sans); }
 
   .why:is(a, span, strong) { display: inline-block; }
   .why::first-letter { text-transform: uppercase; }
   a.why { color: inherit; text-underline-offset: 3px; }
   a.why:hover { text-decoration: underline; }
-
-  .facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; min-width: 0; color: var(--color-text-secondary); font-size: 14px; }
-  .facts code { overflow-wrap: anywhere; }
-
-  .caption > * { display: block; }
-  .caption > span { color: var(--color-text-secondary); }
 }

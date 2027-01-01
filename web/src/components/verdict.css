@@ -1,14 +1,12 @@
 @layer components {
   .verdict { display: inline-flex; flex-wrap: wrap; gap: 0 12px; }
-  .verdict > span, .verdict > code { color: var(--color-text-secondary); }
   .verdict > * { overflow-wrap: anywhere; }
   .change { display: inline-flex; flex-wrap: wrap; gap: 0 16px; }
-  .change code { font-weight: 700; }
-  .change code:first-child:not(.fail, .quiet, .blocked) { font-weight: 400; }
+  .change .toned { font-weight: 700; }
 
   .open-line > p { overflow: hidden; color: var(--color-text-secondary); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
   .open-line > p:first-child { display: flex; align-items: center; gap: 16px; height: 26px; }
   .open-line .why { overflow: hidden; color: var(--color-text-primary); font-size: 16.5px; font-weight: 700; text-overflow: ellipsis; }
-  .open-line i { flex: 1 0 26px; height: 4px; border-radius: 2px 0 0 2px; background: var(--line); }
-  .open-line b { margin-right: 8px; color: var(--text); }
+  .open-line i { flex: 1 0 26px; height: 4px; border-radius: 2px 0 0 2px; background: var(--he-line); }
+  .open-line b { margin-right: 8px; }
 }

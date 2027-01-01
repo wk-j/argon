@@ -1,17 +1,12 @@
+import { ArrowLink, Face, type FaceMood, HandOver, Notice, NothingToHandOver, Stat, Stats, Thread, Threads, type Tone, toRail } from "@wk-j/helium";
 import type { ReactNode } from "react";
-import { Face } from "../components/face";
-import { RailFoot } from "../components/foot";
-import { AllWell, HandOver } from "../components/hand-over";
-import { ArrowLink } from "../components/link";
-import { Notice } from "../components/notice";
-import { Stat, Stats } from "../components/stats";
-import { type LineTone, Thread, Threads } from "../components/threads";
+import { RailFoot } from "../components/rail-foot";
 import { openForAgent, whatToDo } from "../lib/agent";
-import type { Asked, Outcome, ReportData, Totals } from "../lib/api";
+import type { Asked, ReportData, Totals } from "../lib/api";
 import { count, duration, plural, projectPath, resourceName, span, tones } from "../lib/format";
 import { firstMissing, gapTask, missing } from "../lib/gaps";
 import { ask, useApi, useMeasure } from "../lib/hooks";
-import { laneOf, railFrom, toRail } from "../lib/rails";
+import { laneOf, railFrom } from "../lib/rails";
 import { dayOf, daysOf, type Week } from "../lib/week";
 import { capital, does, times, when, words } from "../lib/words";
 import { course, type Drawing, gapsOf, outage, slower, stillOpen } from "./report-drawings";
@@ -20,9 +15,10 @@ import "./report.css";
 interface Finding {
   key: string;
   resource: string;
-  outcome: Outcome;
   /** The colour of its ring, and of its line to the button. */
-  tone: LineTone;
+  tone: Tone;
+  /** When its face says something else than the tone does. */
+  mood?: FaceMood;
   /** Something is left to do. */
   open: boolean;
   title: string;
@@ -48,7 +44,6 @@ function findingsOf(data: ReportData, asked: Asked[], project: string): Finding[
     list.push({
       key: `again ${x.last.id}`,
       resource: x.last.resource,
-      outcome: x.open ? x.last.outcome : "passed",
       tone: x.open ? tones[x.last.outcome] : "pass",
       open: x.open,
       title: byItself ? `${capital(name)} ${does(name, "come and go", "comes and goes")}` : `${capital(name)} ${does(name, "break", "breaks")} again after ${fixes.length > 1 ? "each" : "a"} fix`,
@@ -72,8 +67,8 @@ function findingsOf(data: ReportData, asked: Asked[], project: string): Finding[
     list.push({
       key: `slower ${x.endpoint}`,
       resource: x.resource,
-      outcome: "sending",
       tone: "quiet",
+      mood: "waiting",
       open: true,
       title: `${capital(name)} ${does(name, "take", "takes")} ${factor < 2.5 ? "twice" : `${words(Math.round(factor))} times`} as long as before`,
       about: (
@@ -94,13 +89,12 @@ function findingsOf(data: ReportData, asked: Asked[], project: string): Finding[
     list.push({
       key: "together",
       resource: first!.resource,
-      outcome: together.open ? first!.outcome : "passed",
       tone: together.open ? "fail" : "pass",
       open: together.open > 0,
       title: `${capital(words(together.parts.length))} broke together, probably for one reason`,
       about: `${capital(resourceName(first!.resource))} was the first. ${together.open ? `${capital(words(together.open))} of them ${together.open === 1 ? "is" : "are"} still open.` : `All were fixed ${span(together.fix_ms ?? 0)} later.`}`,
       link: { to: `${projectPath(project)}?view=timeline&at=${first!.id}`, label: "That moment in the timeline" },
-      draw: (width) => outage(together, width, project),
+      draw: (width) => outage(together, width),
       short: together.open ? `${words(together.parts.length)} resources broke at once` : undefined,
       task: `${together.parts.map((p) => `${resourceName(p.resource)} (#${p.id})`).join(", ")} broke within ${span(together.parts.at(-1)!.at - first!.at)}. Look for one cause.`,
     });
@@ -112,7 +106,6 @@ function findingsOf(data: ReportData, asked: Asked[], project: string): Finding[
     list.push({
       key: "open",
       resource: open[0]!.last.resource,
-      outcome: open[0]!.last.outcome,
       tone: tones[open[0]!.last.outcome],
       open: true,
       title: others === 1 ? "One question is still open" : `${capital(words(others))} questions are still open`,
@@ -134,8 +127,8 @@ function findingsOf(data: ReportData, asked: Asked[], project: string): Finding[
     list.push({
       key: "gaps",
       resource: worst.resource,
-      outcome: "blocked", // looks away
-      tone: "gap",
+      tone: "soft",
+      mood: "away",
       open: true,
       title: easy ? `${capital(name)} ${does(name, "were", "was")} only asked easy questions` : total === 1 ? "One kind of question nobody asked" : `${capital(words(total))} kinds of question nobody asked`,
       about: easy ? `${plural(worst.requests, "request")}, and ${worst.requests === 1 ? "it was" : "every one of them was"} expected to work.` : total === 1 ? `“${firstMissing(worst)[0]}”, for ${name}.` : gaps.length === 1 ? `All of them for ${name}.` : `Most are missing for ${name}.`,
@@ -205,7 +198,7 @@ ${todo.map((f, i) => `\n${i + 1}. ${f.title}\n${f.task}`).join("\n")}
 ${whatToDo}`;
 
   return (
-    <div className="report">
+    <div className="report bleed">
       <div className="findings" ref={box}>
         <header>
           <h2>{headline(now, before, findings)}</h2>
@@ -217,7 +210,7 @@ ${whatToDo}`;
         </header>
         {findings.map((f, i) => (
           <section key={f.key}>
-            <Face project={project} resource={f.resource} outcome={f.outcome} size={48} ringed={f.tone} />
+            <Face name={f.resource} tone={f.tone} mood={f.mood} size={48} ringed />
             <div>
               <h3>{f.title}</h3>
               <p>{f.about}</p>
@@ -226,26 +219,26 @@ ${whatToDo}`;
             <div data-drawing>{drawn[i]?.content}</div>
           </section>
         ))}
-        {held.length > 0 && <HeldRow project={project} held={held} />}
+        {held.length > 0 && <HeldRow held={held} />}
         <Threads>
           {findings.map((f, i) => {
             const at = place.drawings[i];
             const n = todo.indexOf(f);
             if (n < 0 || !at) return null;
             const rail = place.width - fromEdge + laneOf(n, todo.length, place.width >= 900 ? 40 : 24);
-            return drawn[i]!.exits.map(([exit, tone]) => <Thread key={`${f.key} ${exit}`} tone={tone} d={toRail(at.x + at.width, at.y + exit, rail, place.height + 50)} />);
+            return drawn[i]!.exits.map(([exit, tone]) => <Thread key={`${f.key} ${exit}`} tone={tone} dotted={tone === "soft"} d={toRail(at.x + at.width, at.y + exit, rail, place.height + 50)} />);
           })}
         </Threads>
       </div>
       <RailFoot fromEdge={fromEdge}>
-        {todo.length > 0 ? <HandOver text={task} note={`${plural(todo.length, "finding")}, with proof`} /> : <AllWell note={`${plural(now.requests, "request")}, ${plural(now.questions, "question")}`} />}
+        {todo.length > 0 ? <HandOver text={task} note={`${plural(todo.length, "finding")}, with proof`} /> : <NothingToHandOver note={`${plural(now.requests, "request")}, ${plural(now.questions, "question")}`} />}
       </RailFoot>
     </div>
   );
 }
 
 /** Resources with nothing to do for them, on a line that did not break. */
-function HeldRow({ project, held }: { project: string; held: ReportData["held"] }) {
+function HeldRow({ held }: { held: ReportData["held"] }) {
   return (
     <section className="held">
       <div>
@@ -255,7 +248,7 @@ function HeldRow({ project, held }: { project: string; held: ReportData["held"] 
       <ul>
         {held.map((h) => (
           <li key={h.resource}>
-            <Face project={project} resource={h.resource} size={46} />
+            <Face name={h.resource} size={46} />
             <strong>{resourceName(h.resource)}</strong>
             <span>{h.in_a_row === 1 ? "passed once" : `${count(h.in_a_row)} ${h.mended ? "since a fix" : "in a row"}`}</span>
           </li>

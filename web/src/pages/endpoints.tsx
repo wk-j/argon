@@ -1,20 +1,17 @@
-import { startTransition, useContext, useState } from "react";
-import { Segments } from "../components/button";
+import { ArrowLink, Face, Fold, Folds, ListAndPage, More, Notice, SearchField, Segments, Tag } from "@wk-j/helium";
+import { startTransition, useContext, useState, useTransition } from "react";
 import { CopyForAgent } from "../components/copy";
 import { ExchangeDetails } from "../components/exchange";
-import { Face } from "../components/face";
-import { ArrowLink, Link } from "../components/link";
-import { More, NoMore } from "../components/more";
-import { Failure, Notice } from "../components/notice";
-import { Tag } from "../components/pill";
-import { Safe, Why } from "../components/text";
+import { Failure } from "../components/notice";
+import { Safe } from "../components/text";
 import { listForAgent } from "../lib/agent";
 import type { Endpoint, Exchange, Session, Tally } from "../lib/api";
 import { nameOf, problems } from "../lib/endpoints";
 import { count, dateTime, duration, result, slow, tally, target, tones } from "../lib/format";
 import { pageSize, scopeOf } from "../lib/history";
-import { Shown, useApi, useNow, useSearch } from "../lib/hooks";
-import { EndpointList } from "./endpoint-list";
+import { navigate, Shown, useApi, useNow, useSearch } from "../lib/hooks";
+import { capital } from "../lib/words";
+import { EndpointList, few } from "./endpoint-list";
 import "./endpoints.css";
 
 /** Which requests a page is about: those of one session, or of a whole project. */
@@ -30,15 +27,33 @@ const queryOf = ({ project, session, query }: Scope) => ({ ...scopeOf(project, s
 /** The endpoints of a session or project, and the requests to the chosen one. */
 export function EndpointsPage(scope: Scope) {
   const { data: endpoints, error } = useApi<Endpoint[]>(`/api/endpoints?${new URLSearchParams(queryOf(scope))}`);
+  const { path } = useContext(Shown);
   const name = useSearch().get("endpoint");
+  const [text, setText] = useState("");
+  const wanted = text.trim().toLowerCase();
   const picked = endpoints?.length === 1 ? endpoints[0] : endpoints?.find((e) => nameOf(e) === name);
   if (!endpoints) return <Failure error={error} />;
   if (endpoints.length === 0) return <Notice title={scope.query ? `Nothing here matches “${scope.query}”` : "No requests here"} />;
   return (
-    <div className="by-endpoint" data-picked={picked ? "" : undefined}>
-      <EndpointList project={scope.project} list={endpoints} picked={picked} searching={scope.query !== ""} />
-      <Requests key={picked && nameOf(picked)} scope={scope} endpoint={picked} counts={picked ?? tally(endpoints)} among={endpoints.length} />
-    </div>
+    <ListAndPage
+      label="Endpoints"
+      tools={
+        <div className="endpoint-tools">
+          {endpoints.length > few && <SearchField label="Filter endpoints" placeholder={`Filter ${count(endpoints.length)} endpoints`} value={text} onChange={setText} />}
+          <span className="cells" aria-hidden="true">
+            <span />
+            <span>Requests</span>
+            <span>{endpoints.some((e) => e.failed > 0) && "Failed"}</span>
+          </span>
+        </div>
+      }
+      // Each time it is another list: a match must not stay folded away.
+      list={<EndpointList key={wanted} list={endpoints} picked={picked} wanted={wanted} searching={scope.query !== ""} />}
+      picked={picked !== undefined}
+      back={endpoints.length > 1 && <ArrowLink to={`${path}?view=endpoints`} back>All {endpoints.length} endpoints</ArrowLink>}
+    >
+      <Requests key={picked && nameOf(picked)} scope={scope} endpoint={picked} counts={picked ?? tally(endpoints)} />
+    </ListAndPage>
   );
 }
 
@@ -47,56 +62,39 @@ interface RequestsProps {
   /** The endpoint they went to, or undefined for all of them. */
   endpoint?: Endpoint;
   counts: Tally;
-  /** How many endpoints there are. */
-  among: number;
 }
 
 /** The requests to one endpoint, or to all, newest first. */
-function Requests({ scope, endpoint, counts, among }: RequestsProps) {
-  const { path } = useContext(Shown);
+function Requests({ scope, endpoint, counts }: RequestsProps) {
   const wanted = useSearch().get("result");
   // Start with what went wrong, unless one page shows everything anyway.
   // Decided once, so the list does not change under the reader.
   const [start] = useState(() => (endpoint || counts.total > pageSize ? problems.find(([key]) => counts[key])?.[0] : undefined) ?? "all");
   const results = [...problems, ["passed", "Passed"] as const].filter(([key]) => counts[key]);
   const chosen = wanted === "all" ? wanted : (results.find(([key]) => key === wanted)?.[0] ?? start);
-  const to = (key: string) => `?${new URLSearchParams({ ...(endpoint && { endpoint: nameOf(endpoint) }), result: key })}`;
   return (
-    <section className="opened">
-      {endpoint && (
-        // Beside the list, the chosen row says this.
-        <header className="alone-head">
-          {among > 1 && (
-            <ArrowLink to={`${path}?view=endpoints`} back>
-              All {among} endpoints
-            </ArrowLink>
-          )}
+    <>
+      <header className="requests-head">
+        {endpoint && (
           <h2>
             <code>
               {endpoint.method} <Safe text={endpoint.route} />
             </code>
           </h2>
-        </header>
-      )}
-      {problems.some(([key]) => counts[key]) && (
-        <div className="results">
-          {results.length > 1 && (
-            <Segments>
-              {[...results, ["all", "All"] as const].map(([key, label]) => (
-                <Link key={key} to={to(key)} className="button" aria-current={key === chosen ? "true" : undefined}>
-                  {label} {count(key === "all" ? counts.total : counts[key])}
-                </Link>
-              ))}
-            </Segments>
-          )}
-          {!!endpoint?.last_failed_at && endpoint.passed_since > 0 && (
-            <span title={`Last failed ${dateTime(endpoint.last_failed_at)}`}>{count(endpoint.passed_since)} passed since</span>
-          )}
-          <CopyForAgent text={listForAgent({ project: scope.project, session: scope.session?.title, endpoint, failed: chosen === "failed" })} />
-        </div>
-      )}
+        )}
+        {results.length > 1 && (
+          <Segments
+            label="Which requests"
+            value={chosen}
+            onChange={(result) => navigate(`?${new URLSearchParams({ ...(endpoint && { endpoint: nameOf(endpoint) }), result })}`)}
+            choices={[...results.map(([value, label]) => ({ value, label, count: counts[value] })), { value: "all", label: "All", count: counts.total }]}
+          />
+        )}
+        {!!endpoint?.last_failed_at && endpoint.passed_since > 0 && <span title={`Last failed ${dateTime(endpoint.last_failed_at)}`}>{count(endpoint.passed_since)} passed since</span>}
+        <CopyForAgent text={listForAgent({ project: scope.project, session: scope.session?.title, endpoint, failed: chosen === "failed" })} />
+      </header>
       <Steps key={chosen} scope={scope} endpoint={endpoint} outcome={chosen} />
-    </section>
+    </>
   );
 }
 
@@ -105,6 +103,7 @@ const maxShown = 10_000; // the server gives no more
 /** The requests with one outcome, or "all". More of them load as the end comes near. */
 function Steps({ scope, endpoint, outcome }: { scope: Scope; endpoint?: Endpoint; outcome: string }) {
   const [pages, setPages] = useState(1);
+  const [loading, load] = useTransition();
   const filter = new URLSearchParams({ ...queryOf(scope), limit: String(pages * pageSize) });
   if (endpoint) {
     filter.set("method", endpoint.method);
@@ -115,8 +114,8 @@ function Steps({ scope, endpoint, outcome }: { scope: Scope; endpoint?: Endpoint
   const [first] = useState(list?.exchanges[0]?.id); // stays open while new ones arrive above it
   if (!list) return <Failure error={error} />;
   return (
-    <>
-      <ol className="steps-list">
+    <div>
+      <Folds label="Requests">
         {list.exchanges.map((e, i) => (
           <Step
             key={e.id}
@@ -127,25 +126,22 @@ function Steps({ scope, endpoint, outcome }: { scope: Scope; endpoint?: Endpoint
             route={endpoint?.route}
           />
         ))}
-      </ol>
+      </Folds>
       {list.more &&
         (list.exchanges.length < maxShown ? (
-          <More
-            key={list.exchanges.length}
-            onSeen={() => startTransition(() => setPages(Math.ceil(list.exchanges.length / pageSize) + 1))}
-          >
-            Loading more…
+          <More auto busy={loading} onMore={() => load(() => setPages(Math.ceil(list.exchanges.length / pageSize) + 1))}>
+            Show more
           </More>
         ) : (
-          <NoMore>The newest {count(maxShown)} are shown. Choose an endpoint or search to find older ones.</NoMore>
+          <More>The newest {count(maxShown)} are shown. Choose an endpoint or search to find older ones.</More>
         ))}
-    </>
+    </div>
   );
 }
 
 /** How long a request that is still being sent has taken. */
 function Elapsed({ since }: { since: number }) {
-  return <>{duration(Math.max(0, useNow(1000) - since))}</>;
+  return <span>{duration(Math.max(0, useNow(1000) - since))}</span>;
 }
 
 interface StepProps {
@@ -159,32 +155,33 @@ interface StepProps {
 
 /** A request in the list, which opens to what was sent and what came back. */
 function Step({ exchange: e, openAtFirst, showEnv, showSession, route }: StepProps) {
-  const [choice, setChoice] = useState<boolean>();
-  const open = choice ?? openAtFirst;
+  const [open, setOpen] = useState(openAtFirst);
   return (
-    <li className="step">
-      <button type="button" className="step-head" aria-expanded={open} onClick={() => startTransition(() => setChoice(!open))}>
-        <Face project={e.project} resource={e.resource} outcome={e.outcome} size={28} />
-        <span className="step-main">
-          <Why as="strong">{e.why}</Why>
-          <span className="step-sub">
-            {target(e.url) !== route && (
-              <code>
-                {!route && `${e.method} `}
-                <Safe text={target(e.url)} />
-              </code>
-            )}
-            <time>{dateTime(e.created_at)}</time>
-            {e.outcome === "sending" ? <Elapsed since={e.created_at} /> : e.duration_ms >= slow && <span>{duration(e.duration_ms)}</span>}
-            {showEnv && <Tag>{e.env}</Tag>}
-            {e.redirect_from && <span>after redirect</span>}
-            {e.replay_of && <span>repeats #{e.replay_of}</span>}
-            {showSession && <span>in {e.session}</span>}
-          </span>
+    <Fold
+      open={open}
+      onToggle={(open) => startTransition(() => setOpen(open))} // it stays as it is until what is in it has loaded
+      face={<Face name={e.resource} tone={tones[e.outcome]} />}
+      name={capital(e.why)}
+      sub={
+        <span className="step-sub">
+          {target(e.url) !== route && (
+            <code>
+              {!route && `${e.method} `}
+              <Safe text={target(e.url)} />
+            </code>
+          )}
+          <time>{dateTime(e.created_at)}</time>
+          {e.outcome === "sending" ? <Elapsed since={e.created_at} /> : e.duration_ms >= slow && <span>{duration(e.duration_ms)}</span>}
+          {showEnv && <Tag>{e.env}</Tag>}
+          {e.redirect_from && <span>after redirect</span>}
+          {e.replay_of && <span>repeats #{e.replay_of}</span>}
+          {showSession && <span>in {e.session}</span>}
         </span>
-        <strong className={`step-result ${tones[e.outcome]}`}>{result(e)}</strong>
-      </button>
-      {open && <ExchangeDetails id={e.id} />}
-    </li>
+      }
+      side={result(e)}
+      tone={tones[e.outcome]}
+    >
+      <ExchangeDetails id={e.id} />
+    </Fold>
   );
 }

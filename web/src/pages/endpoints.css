@@ -1,73 +1,39 @@
 @layer pages {
-  /* A session or project: its endpoints, and the requests to the chosen one */
-  .by-endpoint { flex: 1; display: grid; grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); align-items: start; }
-  .endpoints { position: sticky; top: var(--top); display: flex; flex-direction: column; max-height: calc(100vh - var(--top) - 24px); padding: 12px 0 0 10px; container-type: inline-size; }
-  .endpoints > .rows { position: static; max-height: none; }
-  .endpoint {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 96px 62px 44px;
-    gap: 12px;
-    align-items: center;
-    width: 100%;
-    min-height: 33px;
-    padding: 0 26px 0 14px;
-    font: 400 13px/1.4 var(--sans);
-    text-align: left;
+  /* The list says more than names, so it is wider than others. */
+  @media (min-width: 1101px) {
+    .he-list-and-page:has(.endpoint-tools) { grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); }
   }
-  .endpoint > :nth-child(n + 2) { text-align: right; }
-  .titles { min-height: 16px; color: var(--color-text-secondary); font-size: 11.5px; }
-  .titles .field { justify-self: start; width: min(100%, 230px); margin-left: -14px; }
-  .endpoint code { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
-  .endpoint[aria-current] :is(.route, .all) { font-weight: 700; }
-  button.endpoint:hover { background: none; }
-  .endpoint code > .face { flex: none; margin-right: 10px; }
-  .endpoint code > span:not(.route) { flex: 0 0 56px; font-weight: 700; color: var(--color-text-secondary); }
-  /* Paths differ at their end, so a long one loses its start: rtl cuts there, and bdi keeps the text itself ltr. */
-  .route { min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
-  .endpoint.inside { padding-left: 46px; }
-  .resource-name { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
-  .resource-name .icon { color: var(--color-text-secondary); }
-  .resource-name code { display: block; overflow: hidden; text-overflow: ellipsis; }
-  [aria-expanded="true"] > .resource-name .icon { transform: rotate(90deg); }
-  .none { padding: 12px 14px; color: var(--color-text-secondary); }
-  .alone-head { display: none; gap: 6px; justify-items: start; padding: 14px 24px 0; font-size: 13px; }
-  .alone-head h2 { font-size: 16px; overflow-wrap: anywhere; }
-  .alone-head h2 code { font-size: 15px; }
-  .results { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 24px 0 21px; }
-  .results > span { font-size: 12px; color: var(--color-text-secondary); }
-  .results > button { margin-left: auto; }
-  .steps-list { padding: 10px 10px 0; }
-  .step-head {
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) auto;
-    gap: 12px;
-    align-items: center;
-    width: 100%;
-    padding: 7px 14px;
-    background: none;
-    font-weight: 400;
-    text-align: left;
-    white-space: normal;
-  }
-  .step-head:hover { background: var(--color-bg-neutral); }
-  .step-head:focus-visible { outline-offset: -2px; }
-  .step-main > .why { display: block; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
-  .step-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; font-size: 12px; color: var(--color-text-secondary); }
-  .step-sub code { overflow-wrap: anywhere; }
-  .step-result { font: 700 13px/1.35 var(--sans); text-align: right; }
-  .step > .exchange { padding: 4px 14px 14px 54px; }
-  @container (max-width: 520px) {
-    .endpoint { grid-template-columns: minmax(0, 1fr) 62px 44px; }
-    .endpoint > .trend { display: none; }
-  }
+  /* Where there is no room beside it, the requests to all of them are below it. */
   @media (max-width: 1100px) {
-    .by-endpoint { grid-template-columns: minmax(0, 1fr); }
-    .by-endpoint[data-picked] .endpoints { display: none; }
-    .endpoints { position: static; max-height: none; padding-right: 10px; }
-    .alone-head { display: grid; }
+    .he-list-and-page:not([data-picked]):has(.endpoint-tools) > .he-opened > .he-opened-page { display: grid; }
   }
-  @media (max-width: 800px) {
-    .steps-list { padding: 0 4px; }
-    .step > .exchange { padding-left: 14px; }
+  .he-list-side:has(.endpoint-tools) { container-type: inline-size; }
+  .endpoint-tools { display: flex; flex: 1; align-items: center; justify-content: flex-end; min-height: 18px; color: var(--color-text-secondary); font-size: 11.5px; }
+  .endpoint-tools > .he-search { flex: 0 1 230px; margin: 0 auto 0 -8px; }
+  /* Below each other in every row. A row that opens has its arrow at the right of them. */
+  .cells { display: grid; flex: none; grid-template-columns: 96px 62px 44px; gap: 12px; align-items: center; margin-right: 26px; color: var(--color-text-primary); font-size: 13px; }
+  .endpoint-tools > .cells { color: inherit; font-size: inherit; }
+  .he-fold > .he-row .cells { margin-right: 0; }
+  .he-fold-in .cells { margin-right: 26px; }
+  .cells > * { text-align: right; }
+  .endpoint { display: flex; min-width: 0; font-size: 13.5px; }
+  .endpoint > b { flex: 0 0 56px; color: var(--color-text-secondary); }
+  /* Paths differ at their end, so a long one loses its start: rtl cuts there, and bdi keeps the text itself ltr. */
+  .endpoint > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
+  .none { padding: 12px 14px; color: var(--color-text-secondary); }
+  .requests-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .requests-head > h2 { flex: 1 0 calc(100% - 44px); order: -2; font-size: 16px; overflow-wrap: anywhere; }
+  .requests-head > h2 ~ .he-icon-button { order: -1; }
+  .requests-head > h2 > code { font-size: 15px; }
+  .requests-head > span:not(.he-only-read) { color: var(--color-text-secondary); font-size: 12px; }
+  .requests-head > .he-icon-button { margin-left: auto; }
+  .step-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+  .step-sub > code { font-size: inherit; overflow-wrap: anywhere; }
+  /* In a list that is read, and not only chosen from, a line says all it has to. */
+  .he-folds > .he-fold > .he-row > :is(.he-row-name, .he-row-sub) { overflow: visible; white-space: normal; }
+  @container (max-width: 520px) {
+    .endpoint > b { flex-basis: 46px; }
+    .cells { grid-template-columns: 56px 40px; gap: 4px; }
+    .cells > :first-child { display: none; }
   }
 }

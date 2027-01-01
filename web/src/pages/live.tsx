@@ -1,20 +1,15 @@
+import { Cast, Face, HandOver, Link, Notice, NothingToHandOver, Thread, Threads, toRail, Track } from "@wk-j/helium";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useMemo, useState } from "react";
-import { Face } from "../components/face";
-import { RailFoot } from "../components/foot";
-import { AllWell, HandOver } from "../components/hand-over";
-import { Link } from "../components/link";
-import { Notice } from "../components/notice";
+import { RailFoot } from "../components/rail-foot";
 import { RequestLine, Why } from "../components/text";
-import { Thread, Threads } from "../components/threads";
-import { Track } from "../components/track";
 import { Change, HowOpen, OpenLine } from "../components/verdict";
 import { openForAgent, whatToDo } from "../lib/agent";
 import type { LiveFixed, LiveOpen, LiveProject, LiveWait, Mark, Session } from "../lib/api";
 import { count, dateTime, duration, plural, projectPath, result, slow, span, tones } from "../lib/format";
-import { atWork, atWorkFor } from "../lib/history";
+import { atWork, atWorkFor, namesOf } from "../lib/history";
 import { type Connection, navigate, useApi, useMeasure } from "../lib/hooks";
 import { calm, useClock, useRun, useSlide } from "../lib/motion";
-import { laneOf, toRail } from "../lib/rails";
+import { laneOf } from "../lib/rails";
 import { relaxed } from "../lib/verdict";
 import "./live.css";
 
@@ -205,28 +200,24 @@ export function LivePage({ query, sessions, connection, pausedAt, onPause }: Pro
   const passed = projects.reduce((sum, p) => sum + p.marks.filter((m) => m.outcome === "passed" && now - m.at < 60_000).length, 0);
 
   return (
-    <div className="watching">
+    <div className="watching bleed">
       <div className="lines" ref={box} style={{ minHeight: height + 10 }}>
         {place.width > 0 && (
           <>
             <Hours field={field} height={height} />
-            {bands.map((band) => (
-              <Line
-                key={band.project.name}
-                band={band}
-                sessions={sessions.filter((s) => s.project === band.project.name)}
-                field={field}
-                now={now}
-                stood={stood}
-                end={place.height}
-                rail={(row) => rails.get(`${band.project.name} ${row.key}`)!}
-              />
-            ))}
+            {bands.map((band) => {
+              const own = sessions.filter((s) => s.project === band.project.name);
+              return (
+                <Cast key={band.project.name} names={namesOf(own)}>
+                  <Line band={band} sessions={own} field={field} now={now} stood={stood} end={place.height} rail={(row) => rails.get(`${band.project.name} ${row.key}`)!} />
+                </Cast>
+              );
+            })}
           </>
         )}
       </div>
       <RailFoot fromEdge={place.width - field.rail}>
-        {open.length > 0 ? <HandOver text={textOf(projects)} note={`${count(projects.reduce((sum, p) => sum + p.opened, 0))} still open, with proof`} /> : <AllWell note={passed ? `${count(passed)} answered as expected` : "Nothing went wrong in the last hour"} />}
+        {open.length > 0 ? <HandOver text={textOf(projects)} note={`${count(projects.reduce((sum, p) => sum + p.opened, 0))} still open, with proof`} /> : <NothingToHandOver note={passed ? `${count(passed)} answered as expected` : "Nothing went wrong in the last hour"} />}
       </RailFoot>
     </div>
   );
@@ -317,7 +308,7 @@ function Line({ band, sessions, field, now, stood, end, rail }: LineProps) {
             {without > 0 && `, ${count(without)} more waiting`}
           </p>
           {slots.map((slot) => (
-            <Waiting key={slot.wait.exchange.id} slot={slot} field={field} stood={stood} />
+            <Waiting key={slot.wait.exchange.id} slot={slot} stood={stood} />
           ))}
           {rows.map((row) => !row.fixed && <Hanging key={row.key} project={project} row={row} now={now} rail={rail(row)} field={field} depth={end + 50 - band.top - line - row.y} />)}
         </>
@@ -346,8 +337,8 @@ function Past({ band, field, now, stood }: { band: Band; field: Field; now: numb
       <>
         {project.marks.map((m) => m.took_ms >= slow && m.outcome !== "blocked" && !rows.some((r) => (r.open ?? r.fixed)?.again.some((a) => a.id === m.id)) && <Thread key={m.id} tone={m.outcome === "passed" ? "running" : tones[m.outcome]} d={hill(x(m.at - m.took_ms), 0, m.took_ms, pace, slots.find((s) => s.answer?.id === m.id)?.place, true)} />)}
         <path className="dots" d={passed} />
-        <path className="dots running" d={passed} />
-        {project.marks.map((m) => m.outcome !== "passed" && !elsewhere.has(m.id) && <circle key={m.id} className={`dot ${tones[m.outcome]}`} cx={x(m.at)} r="6.5" />)}
+        <path className="dots" data-tone="running" d={passed} />
+        {project.marks.map((m) => m.outcome !== "passed" && !elsewhere.has(m.id) && <circle key={m.id} className="dot" data-tone={tones[m.outcome]} cx={x(m.at)} r="6.5" />)}
       </>
     );
   }, [project, slots, elsewhere, pace, base]);
@@ -392,7 +383,7 @@ function Past({ band, field, now, stood }: { band: Band; field: Field; now: numb
               const q = r.open ?? r.fixed ?? r.rest![0]!;
               const tone = r.open || r.fixed ? tones[q.broke.outcome] : toneOf(r);
               return (
-                <g key={r.key} className={tone}>
+                <g key={r.key} data-tone={tone}>
                   <Dip from={x(q.broke.at)} y={r.y} to={r.fixed && x(r.fixed.at)} far={far} />
                   {(r.rest ? [] : q.again).map((m) => (
                     <circle key={m.id} className="dot" cx={x(m.at)} cy={r.y} r="6.5" />
@@ -401,13 +392,13 @@ function Past({ band, field, now, stood }: { band: Band; field: Field; now: numb
               );
             })}
           </svg>
-          {rows.map((r) => !r.rest && <Turn key={r.key} project={project.name} row={r} x={x} />)}
+          {rows.map((r) => !r.rest && <Turn key={r.key} row={r} x={x} />)}
         </div>
       </div>
       <div className="over" aria-hidden="true">
         <div ref={over}>
           {near && (
-            <p className={tones[near.outcome]} style={{ left: x(near.at), top: `calc(var(--line-at) - ${Math.round(near.took_ms >= slow ? climb(near.took_ms) : 0) + 14}px)` }}>
+            <p data-tone={tones[near.outcome]} style={{ left: x(near.at), top: `calc(var(--line-at) - ${Math.round(near.took_ms >= slow ? climb(near.took_ms) : 0) + 14}px)` }}>
               <Why as="strong">{near.why}</Why>
               <span>
                 <code>{near.request}</code> <b>{result(near)}</b> {near.outcome !== "blocked" && duration(near.took_ms)}
@@ -433,24 +424,24 @@ function Dip({ from, y, to, far }: { from: number; y: number; to?: number; far: 
 }
 
 /** The faces where a question broke and where it was fixed. */
-function Turn({ project, row: { y, open, fixed }, x }: { project: string; row: Row; x: (at: number) => number }) {
+function Turn({ row: { y, open, fixed }, x }: { row: Row; x: (at: number) => number }) {
   const { broke } = (open ?? fixed)!;
   const { resource } = open?.last ?? fixed!.exchange;
   const eased = fixed && relaxed(fixed.before, fixed.exchange);
   return (
     <>
       <span className="on-line" style={{ left: x(broke.at) }}>
-        <Face project={project} resource={resource} outcome={broke.outcome} size={42} ringed />
+        <Face name={resource} tone={tones[broke.outcome]} size={42} ringed />
       </span>
       {fixed && (
         <>
           <span className="on-line" style={{ left: x(fixed.at) }}>
-            <Face project={project} resource={resource} size={42} ringed />
+            <Face name={resource} size={42} ringed />
           </span>
           <p className="mended" style={{ left: x(fixed.at) + 24, top: `calc(var(--line-at) + ${y + 12}px)` }}>
             <Why to={`/turn/${fixed.exchange.id}`}>{fixed.exchange.why}</Why>
             <span>
-              <b className={eased ? "blocked" : "pass"}>
+              <b className="toned" data-tone={eased ? "blocked" : "pass"}>
                 {eased ? "check changed" : "fixed"} after {span(fixed.exchange.created_at - fixed.since)}
               </b>
               {!eased && <Change before={fixed.before} after={fixed.exchange} />}
@@ -463,7 +454,7 @@ function Turn({ project, row: { y, open, fixed }, x }: { project: string; row: R
 }
 
 /** A request that waits: how long it has, when it usually is answered, and when argon gives up. */
-function Waiting({ slot: { wait, place, answer }, field, stood }: { slot: Slot; field: Field; stood?: number }) {
+function Waiting({ slot: { wait, place, answer }, stood }: { slot: Slot; stood?: number }) {
   const { exchange: e, usual_ms: usual, limit_ms: limit } = wait;
   const until = answer ? e.created_at + answer.took_ms : stood;
   const [, tick] = useState(0);
@@ -481,10 +472,11 @@ function Waiting({ slot: { wait, place, answer }, field, stood }: { slot: Slot; 
     until,
     [place],
   );
+  const tone = answer ? "pass" : late ? "quiet" : "running";
   return (
-    <div className={`waiting ${answer ? "pass" : late ? "quiet" : "running"}`}>
+    <div className="waiting" data-tone={tone}>
       <span className="at-now-face" ref={face}>
-        <Face project={e.project} resource={e.resource} outcome={answer ? "passed" : "sending"} size={56} ringed />
+        <Face name={e.resource} tone={tone} mood={answer ? "well" : "waiting"} size={56} ringed />
       </span>
       <div className="words" style={{ top: `calc(var(--line-at) - ${waitHeight * (place + 1) + 6}px)` }}>
         <p>
@@ -492,7 +484,7 @@ function Waiting({ slot: { wait, place, answer }, field, stood }: { slot: Slot; 
           {answer ? <b>{answer.status} as expected</b> : <RequestLine of={e} />}
         </p>
         <Why to={`/request/${e.id}`}>{e.why}</Why>
-        {!!limit && <Track since={e.created_at} usual={usual} limit={limit} until={until} width={field.room} />}
+        {!!limit && <Track since={e.created_at} until={until} usual={usual} limit={limit} usualLabel={usual ? `usually ${duration(usual)}` : undefined} limitLabel={`gives up at ${span(limit)}`} />}
       </div>
     </div>
   );
@@ -505,9 +497,9 @@ function Hanging({ project, row, now, rail, field, depth }: { project: LiveProje
   const e = (open ?? rest!.at(-1)!).last;
   const turn = Math.min(26, rail - field.words);
   return (
-    <div className={`hanging ${toneOf(row)}`} ref={ref} style={{ top: `calc(var(--line-at) + ${row.y}px)` }}>
+    <div className="hanging" data-tone={toneOf(row)} ref={ref} style={{ top: `calc(var(--line-at) + ${row.y}px)` }}>
       <span className="at-now-face">
-        <Face project={project.name} resource={e.resource} outcome={e.outcome} size={42} ringed />
+        <Face name={e.resource} tone={tones[e.outcome]} size={42} ringed />
       </span>
       <div className="words" style={{ width: rail - turn - field.words }}>
         {open ? (

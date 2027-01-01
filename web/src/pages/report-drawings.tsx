@@ -1,7 +1,5 @@
+import { Beads, Face, Link, Thread, type Tone } from "@wk-j/helium";
 import { Fragment, type ReactNode } from "react";
-import { Face } from "../components/face";
-import { Link } from "../components/link";
-import { Beads, type LineTone, Thread } from "../components/threads";
 import { HowOpen, OpenLine } from "../components/verdict";
 import type { Again, Asked, LiveOpen, Outage, Slower } from "../lib/api";
 import { count, duration, projectPath, resourceName, short, span, tones } from "../lib/format";
@@ -11,7 +9,7 @@ import { times, when } from "../lib/words";
 /** A drawing of a finding, and how high the lines leave it that lead on to the button, with their colour. */
 export interface Drawing {
   content: ReactNode;
-  exits: [y: number, tone: LineTone][];
+  exits: [y: number, tone: Tone][];
 }
 
 /** Works, broken, works, and so on. */
@@ -29,10 +27,10 @@ export function course(x: Again, width: number): Drawing {
     exits: x.open ? [[down, "fail"]] : [],
     content: (
       <svg width={width} height={down + 34} role="img" aria-label={`Broke ${times(x.breaks)}`}>
-        <text className="pass" x="0" y={up + 5}>
+        <text data-tone="pass" x="0" y={up + 5}>
           works
         </text>
-        <text className="fail" x="0" y={down + 5}>
+        <text data-tone="fail" x="0" y={down + 5}>
           broken
         </text>
         {legs.map((leg, i) => {
@@ -45,7 +43,7 @@ export function course(x: Again, width: number): Drawing {
           const next = legs[i + 1];
           return (
             <Fragment key={leg.from}>
-              <g className={leg.passed ? "pass" : "fail"}>
+              <g data-tone={leg.passed ? "pass" : "fail"}>
                 <Thread d={`M${from} ${y}H${to}`} />
                 <Beads x={from + 5} y={y} count={Math.max(1, Math.min(leg.count, Math.floor((to - from - (last ? 29 : 10)) / 15) + 1))} gap={15} r={5} />
                 {!leg.passed && (
@@ -55,7 +53,7 @@ export function course(x: Again, width: number): Drawing {
                 )}
               </g>
               {!last && (
-                <g className={leg.passed ? "fail" : "pass"}>
+                <g data-tone={leg.passed ? "fail" : "pass"}>
                   <Thread d={`M${to} ${y}C${to + 14} ${y} ${to + 8} ${other} ${to + slope} ${other}`} />
                 </g>
               )}
@@ -94,14 +92,14 @@ export function slower(x: Slower, width: number): Drawing {
     content: (
       <svg width={width} height={foot + 30} role="img" aria-label={`${duration(x.before_ms)} before, ${duration(x.after_ms)} after`}>
         {points.map((p, i) => (
-          <path key={p.id} className={`took ${i < fast ? "running" : "quiet"}`} d={`M${at(i)} ${foot}V${y(p.took_ms)}`} />
+          <path key={p.id} className="took" data-tone={i < fast ? "running" : "quiet"} d={`M${at(i)} ${foot}V${y(p.took_ms)}`} />
         ))}
         <Thread tone="running" d={`M${left} ${before}H${at(fast) - turn}C${at(fast) - 4} ${before} ${at(fast) - turn + 4} ${after} ${at(fast)} ${after}`} />
         <Thread tone="quiet" d={`M${at(fast)} ${after}H${width}`} />
         <text className="large" x="0" y={before + 6}>
           {duration(x.before_ms)}
         </text>
-        <text className="large quiet" x={at(fast)} y={after - 13}>
+        <text className="large" data-tone="quiet" x={at(fast)} y={after - 13}>
           {duration(x.after_ms)}
         </text>
         <text className="small" x={Math.min(at(fast) - step / 2, width - 60)} y={foot + 24} textAnchor="middle">
@@ -113,7 +111,7 @@ export function slower(x: Slower, width: number): Drawing {
 }
 
 /** Lines that break one after the other and lead to one cause. */
-export function outage({ parts, open }: Outage, width: number, project: string): Drawing {
+export function outage({ parts, open }: Outage, width: number): Drawing {
   const shown = parts.slice(0, parts.length > 6 ? 5 : 6);
   const rest = parts.length - shown.length;
   const rows = shown.length + (rest ? 1 : 0);
@@ -141,7 +139,7 @@ export function outage({ parts, open }: Outage, width: number, project: string):
               <Thread tone="running" d={`M${left} ${y}H${x(p.at)}`} />
               <Thread tone={tones[p.outcome]} d={`M${x(p.at)} ${y}H${node - bend * 2.4}C${node - bend} ${y} ${node - bend} ${middle} ${node - 14} ${middle}`} />
               <g transform={`translate(${x(p.at) - 13} ${y - 13})`}>
-                <Face project={project} resource={p.resource} outcome={p.outcome} size={26} />
+                <Face name={p.resource} tone={tones[p.outcome]} size={26} />
               </g>
             </Fragment>
           );
@@ -177,8 +175,8 @@ export function stillOpen(list: LiveOpen[], more: number, project: string): Draw
     content: (
       <ul className="still-open">
         {list.map((question) => (
-          <li key={question.broke.id} className={tones[question.last.outcome]}>
-            <Face project={project} resource={question.last.resource} outcome={question.last.outcome} size={32} />
+          <li key={question.broke.id} data-tone={tones[question.last.outcome]}>
+            <Face name={question.last.resource} tone={tones[question.last.outcome]} size={32} />
             <OpenLine to={`/turn/${question.broke.id}`} title={question.last.why} about={<HowOpen question={question} now={Date.now()} />} />
           </li>
         ))}
@@ -200,14 +198,14 @@ export function gapsOf({ kinds: asked }: Asked, width: number): Drawing {
   const x = (i: number) => 42 + i * step;
   const tight = step < 80; // the names stand in two rows
   return {
-    exits: [[y, "gap"]],
+    exits: [[y, "soft"]],
     content: (
       <svg width={width} height={tight ? 98 : 82} role="img" aria-label={shown.map((k) => `${k.name}: ${k.count || "nobody asked"}`).join(", ")}>
         <Thread tone="running" d={`M0 ${y}H${x(0)}`} />
         {shown.map((k, i) => {
           const next = shown[i + 1];
           const solid = next && k.count > 0 && next.count > 0;
-          return <Thread key={k.name} tone={solid ? "running" : "gap"} d={`M${x(i)} ${y}H${next ? x(i + 1) : width}`} />;
+          return <Thread key={k.name} tone={solid ? "running" : "soft"} dotted={!solid} d={`M${x(i)} ${y}H${next ? x(i + 1) : width}`} />;
         })}
         {shown.map((k, i) => (
           <Fragment key={k.name}>

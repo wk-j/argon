@@ -3,7 +3,7 @@ COMPOSE := docker compose -f $(COMPOSE_FILE)
 # The address is private, so it is only in the compose file.
 URL = $(shell sed -n 's/^ *- --tailnet=//p' $(COMPOSE_FILE))
 VERSION = $(shell sed -n 's/^ARG VERSION=//p' Dockerfile)
-WEB := $(shell find web/src web/public web/index.html web/*.json web/vite.config.ts -type f)
+WEB := $(shell find web/src web/public web/vendor web/index.html web/*.json web/vite.config.ts -type f)
 
 # Provenance records would only slow the export of an image that stays here.
 export BUILDX_NO_DEFAULT_ATTESTATIONS := 1

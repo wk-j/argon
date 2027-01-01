@@ -1,11 +1,10 @@
+import { ArrowLink, Block, Problem, Well } from "@wk-j/helium";
 import { duration, tones } from "../lib/format";
 import { useExchange } from "../lib/hooks";
 import { comparePath, neighbour, turned } from "../lib/tries";
 import { BodyText } from "./body";
 import { CheckSummary } from "./checks";
-import { ArrowLink } from "./link";
 import { Failure } from "./notice";
-import { Block, Problem, Well } from "./well";
 import "./exchange.css";
 
 /** What a row about a request shows when it is opened. */

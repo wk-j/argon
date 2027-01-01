@@ -1,12 +1,8 @@
+import { ArrowLink, Beads, Caption, Foot, HandOver, Icon, Link, Notice, Said, Thread } from "@wk-j/helium";
 import { BodyText } from "../components/body";
-import { Foot } from "../components/foot";
-import { HandOver } from "../components/hand-over";
-import { Icon } from "../components/icon";
-import { ArrowLink, Link } from "../components/link";
-import { Failure, Notice } from "../components/notice";
+import { Failure } from "../components/notice";
 import { QuestionHead } from "../components/question-head";
-import { Caption, RequestLine, Safe } from "../components/text";
-import { Beads, Thread } from "../components/threads";
+import { RequestLine, Safe } from "../components/text";
 import type { Comparison, Exchange, Line, Try } from "../lib/api";
 import { count, dateTime, plural, result, span, target, tones } from "../lib/format";
 import { useApi, useExchange, useMeasure } from "../lib/hooks";
@@ -49,14 +45,14 @@ export function TurnPage({ id }: { id: number }) {
   const before = phases[at - 1]?.tries.at(-1);
   const after = phases[at]!.tries[0]!;
   return (
-    <article className="turn">
+    <article className="turn bleed">
       <QuestionHead exchange={e} outcome={now.tries.at(-1)!.outcome} as="h1" size={72}>
         <RequestLine of={e} />
         <span>{e.tries.length === 1 ? "tried once" : `${count(e.tries.length)} tries`}</span>
-        <b className={now.passed ? "pass" : tones[now.tries.at(-1)!.outcome]}>
+        <Said tone={now.passed ? "pass" : tones[now.tries.at(-1)!.outcome]}>
           {now.passed ? (phases.length > 1 ? "works since " : "always worked, last ") : phases.length > 1 ? "broken since " : "never worked, since "}
           {dateTime(now.passed && phases.length === 1 ? now.tries.at(-1)!.created_at : now.tries[0]!.created_at)}
-        </b>
+        </Said>
       </QuestionHead>
       <Course phases={phases} at={at} />
       {before ? <Turned before={before.id} after={after.id} /> : <Alone id={after.id} passed={phases[at]!.passed} />}
@@ -107,10 +103,10 @@ function Course({ phases, at }: { phases: Phase[]; at: number }) {
         <svg width={width} height={height} aria-hidden="true">
           {width >= 640 && (
             <>
-              <text className="pass" x="0" y={high + 5}>
+              <text data-tone="pass" x="0" y={high + 5}>
                 {phases.some((p) => p.passed) && "As expected"}
               </text>
-              <text className={tone(phases.findLast((p) => !p.passed) ?? phases[0]!)} x="0" y={low + 5}>
+              <text data-tone={tone(phases.findLast((p) => !p.passed) ?? phases[0]!)} x="0" y={low + 5}>
                 {phases.some((p) => !p.passed) && "Broken"}
               </text>
             </>
@@ -118,7 +114,7 @@ function Course({ phases, at }: { phases: Phase[]; at: number }) {
           {parts.map((p, i) => {
             const last = parts[i - 1];
             return (
-              <g key={p.start} className={tone(p.phase)}>
+              <g key={p.start} data-tone={tone(p.phase)}>
                 {last && <Thread d={`M${last.end} ${last.y}C${(last.end + p.start) / 2} ${last.y} ${(last.end + p.start) / 2} ${p.y} ${p.start} ${p.y}`} />}
                 <Thread d={`M${p.start} ${p.y}H${Math.max(p.end, p.start + 1)}`} />
               </g>
@@ -127,7 +123,7 @@ function Course({ phases, at }: { phases: Phase[]; at: number }) {
           {parts.map(({ phase, start, end, y }) => {
             const n = Math.min(phase.tries.length, Math.max(1, Math.floor((end - start) / 11)));
             return (
-              <g key={start} className={tone(phase)}>
+              <g key={start} data-tone={tone(phase)}>
                 <Beads x={start + 6} y={y} count={n} gap={(end - start - 12) / Math.max(1, n - 1)} />
               </g>
             );
@@ -146,15 +142,15 @@ function Course({ phases, at }: { phases: Phase[]; at: number }) {
           )}
           {before && (
             <>
-              <path className={`lead ${tone(before.phase)}`} d={down(before.end - 6, before.y, width * 0.25)} />
-              <circle className={`turning ${tone(before.phase)}`} cx={before.end - 6} cy={before.y} r="10" />
+              <path className="lead" data-tone={tone(before.phase)} d={down(before.end - 6, before.y, width * 0.25)} />
+              <circle className="turning" data-tone={tone(before.phase)} cx={before.end - 6} cy={before.y} r="10" />
               <text x={place(worked!, before.end, "end")} y={before.y - 24}>
                 {worked}
               </text>
             </>
           )}
-          <path className={`lead ${tone(chosen.phase)}`} d={down(chosen.start + 6, chosen.y, before ? width * 0.75 : width * 0.5)} />
-          <circle className={`turning ${tone(chosen.phase)}`} cx={chosen.start + 6} cy={chosen.y} r="10" />
+          <path className="lead" data-tone={tone(chosen.phase)} d={down(chosen.start + 6, chosen.y, before ? width * 0.75 : width * 0.5)} />
+          <circle className="turning" data-tone={tone(chosen.phase)} cx={chosen.start + 6} cy={chosen.y} r="10" />
           <text x={place(broke, chosen.start + 26, "start")} y={chosen.y - 24}>
             {broke}
           </text>
@@ -265,11 +261,11 @@ function Turned({ before, after }: { before: number; after: number }) {
   const row = (d: Difference, i: number, className?: string, colours?: boolean) => (
     <div key={`${d.name} ${i}`} className={className ? `difference ${className}` : "difference"}>
       <span>{d.name}</span>
-      <code className={colours ? tones[a.outcome] : undefined}>
+      <code className="toned" data-tone={colours ? tones[a.outcome] : undefined}>
         <Safe text={d.before} />
       </code>
       <i aria-hidden="true" />
-      <code className={colours ? tones[b.outcome] : undefined}>
+      <code className="toned" data-tone={colours ? tones[b.outcome] : undefined}>
         <Safe text={d.after} />
       </code>
     </div>
@@ -308,9 +304,11 @@ function Turned({ before, after }: { before: number; after: number }) {
           <ArrowLink to={`/compare/${a.id}/${b.id}`}>{hidden > 0 ? plural(hidden, "more difference") : "Everything side by side"}</ArrowLink>
         </p>
       </div>
-      <Foot className="reading">
-        <Caption title={title} note={meaning} />
-        <HandOver text={text} note="both tries and what changed" />
+      <Foot>
+        <div className="reading">
+          <Caption title={title} note={meaning} />
+          <HandOver text={text} note="both tries and what changed" />
+        </div>
       </Foot>
     </>
   );
@@ -333,17 +331,19 @@ function Alone({ id, passed }: { id: number; passed: boolean }) {
         </section>
         <section className="both">
           <h3>Answered</h3>
-          <p className={tones[e.outcome]}>{passed ? result(e, true) : verdictText(e)}</p>
+          <p className="toned" data-tone={tones[e.outcome]}>{passed ? result(e, true) : verdictText(e)}</p>
           {e.error && <p>{e.error}</p>}
           <BodyText body={e.response_body} />
         </section>
       </div>
-      <Foot className="reading">
-        <Caption
-          title={passed ? "It has always worked." : "It never worked."}
-          note={passed ? "There is no turning point to show." : "So there is nothing to compare it with. The request itself may be wrong."}
-        />
-        {!passed && <HandOver text={`argon: "${e.why}" (${e.method} ${target(e.url)}) never worked: ${verdictText(e)}. Run "argon show ${id}" for what was sent and what came back.`} note="the request and its answer" />}
+      <Foot>
+        <div className="reading">
+          <Caption
+            title={passed ? "It has always worked." : "It never worked."}
+            note={passed ? "There is no turning point to show." : "So there is nothing to compare it with. The request itself may be wrong."}
+          />
+          {!passed && <HandOver text={`argon: "${e.why}" (${e.method} ${target(e.url)}) never worked: ${verdictText(e)}. Run "argon show ${id}" for what was sent and what came back.`} note="the request and its answer" />}
+        </div>
       </Foot>
     </>
   );
