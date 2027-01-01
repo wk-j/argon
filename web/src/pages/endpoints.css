@@ -37,7 +37,6 @@
   .results > span { font-size: 12px; color: var(--color-text-secondary); }
   .results > button { margin-left: auto; }
   .steps-list { padding: 10px 10px 0; }
-  .step { content-visibility: auto; contain-intrinsic-size: auto 54px; }
   .step-head {
     display: grid;
     grid-template-columns: 28px minmax(0, 1fr) auto;
