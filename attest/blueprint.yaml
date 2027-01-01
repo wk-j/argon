@@ -1,0 +1,160 @@
+slug: argon-release
+name: argon — ready to use
+description: >-
+  What must hold before a version of argon is used: its rules for secrets and recording, every page, what the public
+  repository shows, and that the server runs the commit that was checked.
+summary_metrics:
+  - metric: send.tailnet_ms
+    label: argon send on a tailnet
+    unit: ms
+  - metric: send.local_ms
+    label: argon send on one machine
+    unit: ms
+items:
+  # ---- Code
+  - key: tests
+    stage: code
+    severity: blocker
+    title: Secrets stay hidden and every request is recorded, also when many run at once
+    agent_instruction: >-
+      Runs every Go test with the race detector. The tests start argon as agents do, with the history on one machine and
+      on a server. Catches a secret that reaches the database or the output, a request that is sent but not recorded,
+      a host of another environment that is let through, and data races between sending and recording. A package that is
+      no longer tested shows as too few tests.
+    require_exec: true
+    command: node attest/checks.mjs tests
+    watch_paths: [go.mod, go.sum, "cmd/**/*", "internal/**/*", attest/checks.mjs]
+    reports:
+      - { path: attest/reports/tests.json, format: attest-json, required: true }
+    assertions:
+      - { metric: checks.failed, op: "==", value: 0, message: Every test must pass without a data race }
+      - { metric: tests.skipped, op: "==", value: 0, message: No test may be skipped }
+      - { metric: checks.total, op: ">=", value: 58, message: Fewer tests ran than when this was written }
+
+  - key: builds
+    stage: code
+    severity: blocker
+    title: argon builds for macOS and Linux, and each archive is whole
+    agent_instruction: >-
+      Runs `make cli`: the types of the web UI, its build, and the four archives that install.sh and `argon update`
+      download. Catches code that builds on this system only, a wrong checksum, and an archive that holds another version.
+    require_exec: true
+    command: node attest/checks.mjs builds
+    watch_paths: [go.mod, go.sum, Makefile, "cmd/**/*", "internal/**/*", "scripts/**/*", "web/src/**/*", "web/public/**/*", "web/*.json", web/index.html, web/vite.config.ts, attest/checks.mjs]
+    reports:
+      - { path: attest/reports/builds.json, format: attest-json, required: true }
+    assertions:
+      - { metric: checks.failed, op: "==", value: 0 }
+
+  # ---- Web UI
+  - key: pages
+    stage: web
+    severity: blocker
+    title: Every page shows a history in which requests passed, failed, got no answer and were blocked
+    agent_instruction: >-
+      Sends requests of every kind to a small API, and opens each page of the built argon in Chrome. Nothing else tests
+      the web UI. Catches a page that stays empty or breaks on one kind of request, errors in the browser, and the HTML
+      of an API that becomes part of the page. It does not judge how a page looks.
+    depends_on: [builds]
+    require_exec: true
+    command: node attest/checks.mjs pages
+    watch_paths: ["internal/server/**/*", "internal/store/**/*", "internal/compare/**/*", "web/src/**/*", "web/public/**/*", web/index.html, attest/checks.mjs]
+    reports:
+      - { path: attest/reports/pages.json, format: attest-json, required: true }
+    assertions:
+      - { metric: checks.failed, op: "==", value: 0 }
+      - { metric: checks.total, op: ">=", value: 13, message: A page was left out }
+
+  - key: scroll
+    stage: web
+    severity: blocker
+    title: A long list of requests does not flicker while it scrolls
+    agent_instruction: >-
+      Scrolls through 320 requests to one endpoint, frame by frame. Catches rows that are painted only when they come near,
+      a page that changes its height under the reader, and a list that stops loading. Safari showed the first two as
+      flicker. Their causes can be measured in Chrome, which is the only browser that is tried here.
+    depends_on: [builds]
+    require_exec: true
+    command: node attest/checks.mjs scroll
+    watch_paths: ["web/src/**/*", attest/checks.mjs]
+    reports:
+      - { path: attest/reports/scroll.json, format: attest-json, required: true }
+    assertions:
+      - { metric: checks.failed, op: "==", value: 0 }
+      - { metric: scroll.height_changes, op: "==", value: 0, message: The page may only get longer when more requests load }
+      - { metric: scroll.unpainted_rows, op: "==", value: 0, message: Every row must be painted before it comes near }
+
+  # ---- What is public
+  - key: private
+    stage: security
+    severity: blocker
+    title: The public repository names no tailnet, person or key, also not in its history
+    agent_instruction: >-
+      Searches the files, every commit and every commit message for addresses on a tailnet, email addresses and keys.
+      Catches what AGENTS.md forbids before it is pushed. It cannot know the name of a customer, and cannot read
+      pictures: look at new ones yourself. A find in the history stays public until the history is rewritten, so tell the
+      user.
+    require_exec: true
+    command: node attest/checks.mjs private
+    reports:
+      - { path: attest/reports/private.json, format: attest-json, required: true }
+    assertions:
+      - { metric: checks.failed, op: "==", value: 0 }
+
+  - key: vulnerabilities
+    stage: security
+    severity: blocker
+    title: No critical or high vulnerability is known in argon or in the image that runs
+    agent_instruction: >-
+      Scans the dependencies, the Dockerfile and the image `argon:latest` with Trivy. It needs Docker. The base images are
+      pinned, so they do not get fixes by themselves: when something is found in one, run `make base`, then `make deploy`.
+      When the newest base image has it too, tell the user what it affects. To upgrade the package in the Dockerfile, to
+      wait, or to waive it until a date is their choice.
+    require_exec: true
+    command: node attest/checks.mjs vulnerabilities
+    watch_paths: [go.mod, go.sum, web/package-lock.json, Dockerfile, attest/checks.mjs]
+    reports:
+      - { path: attest/reports/vulnerabilities.sarif, format: sarif, required: true }
+    assertions:
+      - { metric: security.critical, op: "==", value: 0 }
+      - { metric: security.high, op: "==", value: 0 }
+
+  # ---- Speed
+  - key: speed
+    stage: speed
+    severity: warning
+    title: argon send takes little longer than the API
+    agent_instruction: >-
+      Measures whole argon processes that send a GET, with the history on one machine and on a server as far away as one on
+      a tailnet. Catches one more connection or round trip to the server, and work that slows every start. When it fails
+      on a busy machine, run it again; `make bench` compares with an older argon.
+    require_exec: true
+    command: node attest/checks.mjs speed
+    watch_paths: [go.mod, go.sum, "cmd/**/*", "internal/**/*", attest/checks.mjs]
+    reports:
+      - { path: attest/reports/speed.json, format: attest-json, required: true }
+    assertions:
+      - { metric: checks.failed, op: "==", value: 0 }
+      - { metric: send.local_ms, op: "<=", value: 20, message: It was 6 ms when this was written }
+      - { metric: send.tailnet_ms, op: "<=", value: 110, message: "It was 86 ms when this was written, and a new connection takes 38" }
+      - { metric: send.tailnet_ms, op: "<=", ref: baseline.send.tailnet_ms, tolerance: 8, message: "It got slower since the last run that passed, and a round trip takes 10 ms" }
+
+  # ---- The server
+  - key: deployed
+    stage: server
+    severity: blocker
+    title: The server runs this commit, and only the right person can use it
+    agent_instruction: >-
+      Asks the real server, on the machine that hosts it. Catches a change that was committed but not deployed, a download
+      that install.sh would refuse, a caller who can claim to be someone else, a site that can use the person's browser,
+      and a container or port that reaches argon without Tailscale. On another machine it cannot run: block it, and do
+      not pass it because the tests do.
+    depends_on: [builds]
+    require_exec: true
+    command: node attest/checks.mjs deployed
+    watch_paths: [go.mod, go.sum, Dockerfile, "cmd/**/*", "internal/**/*", "scripts/**/*", "web/src/**/*", "web/public/**/*", "web/*.json", web/index.html, attest/checks.mjs]
+    reports:
+      - { path: attest/reports/deployed.json, format: attest-json, required: true }
+    assertions:
+      - { metric: checks.failed, op: "==", value: 0 }
+      - { metric: checks.total, op: ">=", value: 7, message: A check was left out }

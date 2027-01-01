@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/wk-j/attest/main/schemas/attest.schema.json
+version: 1
+# The server's address is private: attest config set server URL
+
+project:
+  slug: argon
+  name: argon
+  type: cli
+
+blueprint:
+  slug: argon-release
+  file: attest/blueprint.yaml
+
+exec:
+  shell: sh
+  workdir: .
+  timeout: 10m

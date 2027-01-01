@@ -2,6 +2,7 @@
 # Has the private address of the server.
 /argon.toml
 /dist/
+/attest/reports/
 /web/node_modules/
 /web/dist/*
 !/web/dist/.gitkeep
