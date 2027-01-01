@@ -1,6 +1,6 @@
 /*
  * Later layers win over earlier ones, whatever their selectors: a page may place a component, and a component never depends
- * on a page. The layers of helium come before all of these, because main.tsx loads its styles first.
+ * on a page. The layers of Helium come before all of these, because main.tsx loads its styles first.
  */
 @layer base, components, pages, shell;
 

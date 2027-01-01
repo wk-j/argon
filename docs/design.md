@@ -244,12 +244,12 @@ knows who asks. Each gap is a button that copies the task to try it.
 
 ### Components
 
-The page is made with [helium](https://github.com/wk-j/helium), a library of components that began as part of argon. It
+The page is made with [Helium](https://github.com/wk-j/helium), a library of components that began as part of argon. It
 has the top bar, lists, buttons, menus, creatures, lines, surfaces, themes and fonts. Its
 [gallery](https://wk-j.github.io/helium/) shows each one with its code, so look there first.
 
-argon uses helium as it is packed in `web/vendor`, so a build needs nothing from elsewhere. To take a newer one, in
-helium and then here:
+argon uses Helium as it is packed in `web/vendor`, so a build needs nothing from elsewhere. To take a newer one, in
+Helium and then here:
 
 ```sh
 npm pack --pack-destination ../argon/web/vendor
@@ -265,8 +265,8 @@ cd ../argon/web && npm install ./vendor/wk-j-helium-0.1.0.tgz
 4. `shell/`: what stays while pages change: what is in the top bar, the sessions at the side, and the menus.
 
 The styles of a component are in a file of the same name beside it. CSS layers have the same order (`base`, `components`,
-`pages`, `shell`), and those of helium come before them. So a page can place a component without a stronger selector.
-What belongs to helium has names that begin with `he-`, as do the variables for its surfaces: `--he-sheet`, `--he-opened`,
+`pages`, `shell`), and those of Helium come before them. So a page can place a component without a stronger selector.
+What belongs to Helium has names that begin with `he-`, as do the variables for its surfaces: `--he-sheet`, `--he-opened`,
 `--he-well`. The outcome is an attribute, `data-tone` (`pass`, `fail`, `quiet`, `blocked`, `running`), that sets
 `--he-text`, `--he-bg` and `--he-line` for all that is in it, so no component lists the outcomes.
 
@@ -302,7 +302,7 @@ Every line and shape says something: how long a coil is, how many requests passe
 often it was tried; how tall a mark on the timeline is, how long the answer took. Each page has one large button, and the
 lines lead to it.
 
-The fonts are Bai Jamjuree Taper and M PLUS Code Taper. They come with helium and are served by argon itself. Their
+The fonts are Bai Jamjuree Taper and M PLUS Code Taper. They come with Helium and are served by argon itself. Their
 figures have equal widths, since a running timer would shake without them.
 
 The style is H in [ui/](ui/) with the sheet of J, the chosen rows of M, and less text: the page says each thing once,
@@ -318,7 +318,7 @@ address and the scroll position change together with the page.
 
 There are six themes, each for light and dark: Argon, Paper, Slate, Moss, Plum and Contrast. Argon applies until another
 is chosen. The button beside the search chooses one, and light, dark or what the system says. The choice stays in the
-browser. The themes come with helium. A theme changes only colours, and no layout. What passed, failed or got no response
+browser. The themes come with Helium. A theme changes only colours, and no layout. What passed, failed or got no response
 keeps its colour in all of them. Text needs a contrast of 4.5:1 on every surface, and 7:1 in Contrast.
 
 The page can pin and delete sessions; it changes nothing else. Bodies are always shown as text, never HTML, under a

@@ -1,4 +1,4 @@
-// Lines that lead to the button at the foot of a page go down side by side at its right edge. toRail of helium draws them.
+// Lines that lead to the button at the foot of a page go down side by side at its right edge. toRail of Helium draws them.
 
 /** How far from the right edge of a page that is width wide their middle is. */
 export const railFrom = (width: number) => (width >= 900 ? 67 : 26);
