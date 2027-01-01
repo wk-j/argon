@@ -31,7 +31,7 @@ const (
 	exitBlocked    = 4
 )
 
-const usage = `argon is a REST client for coding agents. Every request is recorded; people
+const usage = `Argon is a REST client for coding agents. Every request is recorded; people
 watch them in a browser.
 
 Sending
@@ -60,8 +60,8 @@ Looking back
   argon export ID... | --session NAME     print requests as a Hurl file
 
 Setting up
-  argon connect [URL | local]              keep the history on an argon server, or on this machine
-  argon skill setup|status|remove|show     teach coding agents to use argon
+  argon connect [URL | local]              keep the history on an Argon server, or on this machine
+  argon skill setup|status|remove|show     teach coding agents to use Argon
   argon update [--check] [--dry-run] [--force]
 
 Showing the history kept on this machine
@@ -180,11 +180,11 @@ func (a *app) start(ctx context.Context, c command, args []string) (int, error) 
 	return c.run(a, ctx, args)
 }
 
-// explain adds what to do about an error, where argon knows.
+// explain adds what to do about an error, where Argon knows.
 func explain(err error) error {
 	switch {
 	case errors.Is(err, hurl.ErrUnknown):
-		return fmt.Errorf("%w. Capture it earlier in this session, add it to vars in %s, or for a secret run argon through: ta run -s NAME -- argon ...", err, config.FileName)
+		return fmt.Errorf("%w. Capture it earlier in this session, add it to vars in %s, or for a secret run Argon through: ta run -s NAME -- argon ...", err, config.FileName)
 	case errors.Is(err, remote.ErrUnreachable):
 		return fmt.Errorf("%w. Is Tailscale running? To keep the history on this machine instead, the user can run: argon connect local", err)
 	}
@@ -221,7 +221,7 @@ func parse(f *flag.FlagSet, args []string) (positional []string, err error) {
 	}
 }
 
-// agentName is the coding agent argon runs under, when it says so.
+// agentName is the coding agent Argon runs under, when it says so.
 func agentName() string {
 	if name := os.Getenv("ARGON_AGENT"); name != "" {
 		return name

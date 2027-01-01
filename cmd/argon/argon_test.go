@@ -31,7 +31,7 @@ import (
 	"github.com/wk-j/argon/internal/store"
 )
 
-// The tests run argon as agents do: as a separate process.
+// The tests run Argon as agents do: as a separate process.
 func TestMain(m *testing.M) {
 	if os.Getenv("ARGON_TEST_MAIN") == "1" {
 		main()
@@ -41,7 +41,7 @@ func TestMain(m *testing.M) {
 
 type project struct {
 	t         testing.TB
-	bin       string // the argon to run
+	bin       string // the Argon to run
 	dir, home string
 	data      string // where the database is
 	env       []string
@@ -59,7 +59,7 @@ func inBothModes(t *testing.T, test func(t *testing.T, setUp func(*project) *pro
 	})
 }
 
-// tailnet runs an argon server behind a stand-in for Tailscale Serve, which
+// tailnet runs an Argon server behind a stand-in for Tailscale Serve, which
 // names the caller itself. change may wrap the server.
 func tailnet(t testing.TB, cli fs.FS, change func(http.Handler) http.Handler) (*httptest.Server, string) {
 	t.Helper()
@@ -494,7 +494,7 @@ func TestMistakesAreReportedBeforeSending(t *testing.T) {
 			want string
 			args []string
 		}{
-			{"line 9: query xpath is valid Hurl but argon does not support it", []string{"run", "x.hurl"}},
+			{"line 9: query xpath is valid Hurl but Argon does not support it", []string{"run", "x.hurl"}},
 			{"say why", []string{"run", "nowhy.hurl"}},
 			{"say why", []string{"send", "GET", s.URL}},
 			{"{{MISSING}} has no value", []string{"send", "GET", s.URL, "--why", "x", "--bearer", "MISSING"}},
@@ -543,7 +543,7 @@ func TestAnUnreachableServerSendsNothing(t *testing.T) {
 	}
 }
 
-// argon connects to the API while the request is being recorded.
+// Argon connects to the API while the request is being recorded.
 func TestNothingIsSentBeforeItIsRecorded(t *testing.T) {
 	for _, kind := range []string{"http", "https", "http2"} {
 		t.Run(kind, func(t *testing.T) {
@@ -596,7 +596,7 @@ func TestNothingIsSentBeforeItIsRecorded(t *testing.T) {
 				t.Errorf("%d sent on %d connections: %s", hits.Load(), connections.Load(), out)
 			}
 
-			// The wait is neither argon's to blame on the API nor part of the timeout.
+			// The wait is neither Argon's to blame on the API nor part of the timeout.
 			refuse.Store(false)
 			calls.Store(0)
 			var v view
@@ -607,7 +607,7 @@ func TestNothingIsSentBeforeItIsRecorded(t *testing.T) {
 				t.Errorf("%d sent, %d too early, %d ms, %q", hits.Load(), early.Load(), v.DurationMS, v.Body)
 			}
 			if calls.Load() != 2 {
-				t.Errorf("%d requests to the argon server; to begin and to finish are enough", calls.Load())
+				t.Errorf("%d requests to the Argon server; to begin and to finish are enough", calls.Load())
 			}
 
 			// By then the API has closed the connection.
@@ -706,7 +706,7 @@ func TestSkill(t *testing.T) {
 	has(p.argon(0, "skill", "setup", "--agent", "codex"), "updated ~/.agents")
 	has(p.argon(0, "skill", "remove"), "removed ~/.agents", "left alone, foreign ~/.claude")
 	if data, _ := os.ReadFile(theirs); string(data) != "mine" {
-		t.Error("a skill argon did not install was changed")
+		t.Error("a skill Argon did not install was changed")
 	}
 	if _, err := os.Stat(filepath.Dir(shared)); !os.IsNotExist(err) {
 		t.Error("the directory was left behind")
@@ -724,10 +724,10 @@ func TestSkill(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(p.dir, ".claude", "skills", "argon", "SKILL.md")); err != nil {
 		t.Error("--project must use the root of the repository")
 	}
-	has(p.argon(0, "skill", "show"), "# argon")
+	has(p.argon(0, "skill", "show"), "# Argon")
 }
 
-// release is what a server offers for download: this test binary as argon.
+// release is what a server offers for download: this test binary as Argon.
 func release(t *testing.T, version string, damaged bool) fstest.MapFS {
 	t.Helper()
 	exe, err := os.ReadFile(os.Args[0])
@@ -789,7 +789,7 @@ func TestInstallWithCurlThenUpdate(t *testing.T) {
 	expect("checksum", true, "update", "--force")
 	next, _ := tailnet(t, release(t, "9.9.9", false), nil)
 	expect("the history is kept on "+next.URL, true, "connect", next.URL)
-	expect("has argon 9.9.9", true, "update", "--check")
+	expect("has Argon 9.9.9", true, "update", "--check")
 	expect("would update", true, "update", "--dry-run")
 	expect("to 9.9.9", false, "update")
 	expect("on this machine", false, "connect", "local")

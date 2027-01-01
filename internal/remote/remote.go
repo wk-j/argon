@@ -1,4 +1,4 @@
-// Package remote keeps the history on an argon server instead of this machine.
+// Package remote keeps the history on an Argon server instead of this machine.
 // Everything given to it is already redacted.
 package remote
 
@@ -26,7 +26,7 @@ type Client struct {
 
 var _ store.History = (*Client)(nil)
 
-// New uses the argon server at url, which has no trailing slash.
+// New uses the Argon server at url, which has no trailing slash.
 func New(url, userAgent string) *Client {
 	return &Client{url: url, userAgent: userAgent, http: &http.Client{Timeout: 2 * time.Minute}}
 }
@@ -89,11 +89,11 @@ func (c *Client) send(method, path string, data []byte, packed bool) ([]byte, er
 		if errors.As(err, &wrapped) {
 			err = wrapped.Err
 		}
-		return nil, fmt.Errorf("the argon server %s %w: %w", c.url, ErrUnreachable, err)
+		return nil, fmt.Errorf("the Argon server %s %w: %w", c.url, ErrUnreachable, err)
 	}
 	defer resp.Body.Close()
 	if data, err = io.ReadAll(resp.Body); err != nil {
-		return nil, fmt.Errorf("the argon server %s %w: %w", c.url, ErrUnreachable, err)
+		return nil, fmt.Errorf("the Argon server %s %w: %w", c.url, ErrUnreachable, err)
 	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return data, nil
@@ -107,7 +107,7 @@ func (c *Client) send(method, path string, data []byte, packed bool) ([]byte, er
 	if json.Unmarshal(data, &problem) != nil || problem.Error == "" {
 		problem.Error = resp.Status
 	}
-	return nil, &statusError{resp.StatusCode, fmt.Sprintf("the argon server %s says: %s", c.url, problem.Error)}
+	return nil, &statusError{resp.StatusCode, fmt.Sprintf("the Argon server %s says: %s", c.url, problem.Error)}
 }
 
 func (c *Client) call(method, path string, in, out any) error {
@@ -116,7 +116,7 @@ func (c *Client) call(method, path string, in, out any) error {
 		return err
 	}
 	if err := json.Unmarshal(data, out); err != nil {
-		return fmt.Errorf("%s did not answer like an argon server", c.url)
+		return fmt.Errorf("%s did not answer like an Argon server", c.url)
 	}
 	return nil
 }
@@ -135,7 +135,7 @@ func (c *Client) Info() (*Info, error) {
 		return nil, err
 	}
 	if info.Name != "argon" {
-		return nil, fmt.Errorf("%s is not an argon server", c.url)
+		return nil, fmt.Errorf("%s is not an Argon server", c.url)
 	}
 	return &info, nil
 }

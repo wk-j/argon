@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the argon CLI from @SERVER@, or updates it:
+# Installs the Argon CLI from @SERVER@, or updates it:
 #
 #   curl -fsSL @SERVER@/install.sh | sh
 #
@@ -24,12 +24,12 @@ main() {
 	case $(uname -s) in
 	Darwin) os=darwin ;;
 	Linux) os=linux ;;
-	*) fail "there is no argon for $(uname -s)" ;;
+	*) fail "there is no Argon for $(uname -s)" ;;
 	esac
 	case $(uname -m) in
 	x86_64 | amd64) arch=amd64 ;;
 	arm64 | aarch64) arch=arm64 ;;
-	*) fail "there is no argon for $(uname -m)" ;;
+	*) fail "there is no Argon for $(uname -m)" ;;
 	esac
 	if command -v shasum >/dev/null; then
 		sha256="shasum -a 256"
@@ -58,7 +58,7 @@ main() {
 	staged=$dir/.argon-install-$$
 	cp "$tmp/argon" "$staged"
 	chmod 755 "$staged"
-	version=$("$staged" version) || fail "the downloaded argon does not start; nothing was installed"
+	version=$("$staged" version) || fail "the downloaded Argon does not start; nothing was installed"
 	mv -f "$staged" "$dir/argon"
 	staged=
 	echo "argon: installed $version to $dir/argon"

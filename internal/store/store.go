@@ -84,7 +84,7 @@ PRAGMA user_version = 1;
 // MaxSend is the longest a request may take.
 const MaxSend = 10 * time.Minute
 
-// History is where exchanges are kept: a database on this machine, or an argon
+// History is where exchanges are kept: a database on this machine, or an Argon
 // server.
 type History interface {
 	// Begin records a request before it is sent.
@@ -162,7 +162,7 @@ func (s *Store) migrate() error {
 		case 1:
 			return nil
 		}
-		return errors.New("the database was made by a newer argon")
+		return errors.New("the database was made by a newer Argon")
 	})
 }
 
@@ -333,7 +333,7 @@ func (s *Store) Finish(id int64, o *Outcome) (*Exchange, error) {
 	return s.Exchange(id)
 }
 
-// Recover marks requests that will not finish: their argon process on this
+// Recover marks requests that will not finish: their Argon process on this
 // machine is gone, or they are past the time they were allowed.
 func (s *Store) Recover() error {
 	rows, err := s.db.Query("SELECT id, pid, expires_at FROM exchanges WHERE state = 'sending'")
@@ -357,7 +357,7 @@ func (s *Store) Recover() error {
 	}
 	rows.Close()
 	for _, id := range dead {
-		if _, err := s.db.Exec("UPDATE exchanges SET state = 'interrupted', error = 'argon stopped before the response arrived' WHERE id = ? AND state = 'sending'", id); err != nil {
+		if _, err := s.db.Exec("UPDATE exchanges SET state = 'interrupted', error = 'Argon stopped before the response arrived' WHERE id = ? AND state = 'sending'", id); err != nil {
 			return err
 		}
 	}

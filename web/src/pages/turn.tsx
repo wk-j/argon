@@ -224,8 +224,8 @@ function sentDifferently({ a, b, request }: Comparison): Difference[] {
 function reading({ a, b }: Comparison, sent: Difference[], version: Difference | undefined, checks: boolean): [string, string] {
   const same = sent.length === 0;
   const nothing = "Nothing the agent sent has changed.";
-  if (b.outcome === "blocked") return ["argon did not send it.", b.error ?? ""];
-  if (a.outcome === "blocked") return ["Now it was sent.", "Before, argon had refused to: the host belongs to another environment."];
+  if (b.outcome === "blocked") return ["Argon did not send it.", b.error ?? ""];
+  if (a.outcome === "blocked") return ["Now it was sent.", "Before, Argon had refused to: the host belongs to another environment."];
   if (relaxed(a, b)) return ["The answer is the same, the check changed.", `Both times the server answered ${a.status}. Only what is expected of it is different.`];
   if (b.outcome === "no_response") return ["It stopped answering.", `${same ? `${nothing} ` : ""}${b.error ? `${b.error[0]!.toUpperCase()}${b.error.slice(1)}.` : ""}`];
   if (a.outcome === "no_response") return ["It answers again.", same ? nothing : "The agent also sent something else this time."];
@@ -256,7 +256,7 @@ function Turned({ before, after }: { before: number; after: number }) {
   const hidden = Math.max(0, body.length - mostLines) + Math.max(0, sent.length - mostLines) + left;
   const [title, meaning] = reading(data, sent, version, checks.length > 0);
   const said = (e: Exchange) => (e.outcome === "blocked" ? "not sent" : e.outcome === "no_response" ? noAnswer(e) : result(e, true));
-  const text = `argon: "${b.why}" (${b.method} ${target(b.url)}) ${b.outcome === "passed" ? `failed in #${a.id} and worked in #${b.id}` : `worked in #${a.id} and broke in #${b.id}: ${verdictText(b)}`}. ${title} ${meaning} Run "argon diff ${a.id} ${b.id}" for all that differs, and "argon show ${b.id}" for the request.`;
+  const text = `Argon: "${b.why}" (${b.method} ${target(b.url)}) ${b.outcome === "passed" ? `failed in #${a.id} and worked in #${b.id}` : `worked in #${a.id} and broke in #${b.id}: ${verdictText(b)}`}. ${title} ${meaning} Run "argon diff ${a.id} ${b.id}" for all that differs, and "argon show ${b.id}" for the request.`;
 
   const row = (d: Difference, i: number, className?: string, colours?: boolean) => (
     <div key={`${d.name} ${i}`} className={className ? `difference ${className}` : "difference"}>
@@ -342,7 +342,7 @@ function Alone({ id, passed }: { id: number; passed: boolean }) {
             title={passed ? "It has always worked." : "It never worked."}
             note={passed ? "There is no turning point to show." : "So there is nothing to compare it with. The request itself may be wrong."}
           />
-          {!passed && <HandOver text={`argon: "${e.why}" (${e.method} ${target(e.url)}) never worked: ${verdictText(e)}. Run "argon show ${id}" for what was sent and what came back.`} note="the request and its answer" />}
+          {!passed && <HandOver text={`Argon: "${e.why}" (${e.method} ${target(e.url)}) never worked: ${verdictText(e)}. Run "argon show ${id}" for what was sent and what came back.`} note="the request and its answer" />}
         </div>
       </Foot>
     </>

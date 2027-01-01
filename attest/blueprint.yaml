@@ -1,7 +1,7 @@
 slug: argon-release
-name: argon — ความพร้อมก่อนใช้งาน
+name: Argon — ความพร้อมก่อนใช้งาน
 description: >-
-  สิ่งที่ต้องเป็นจริงก่อนใช้ argon เวอร์ชันหนึ่ง: secret ไม่หลุดและทุก request ถูกบันทึก เปิดหน้าเว็บได้ทุกหน้า
+  สิ่งที่ต้องเป็นจริงก่อนใช้ Argon เวอร์ชันหนึ่ง: secret ไม่หลุดและทุก request ถูกบันทึก เปิดหน้าเว็บได้ทุกหน้า
   repository ที่เป็น public ไม่มีข้อมูลส่วนตัว และ server รัน commit ที่ตรวจจริง
 summary_metrics:
   - metric: send.tailnet_ms
@@ -17,7 +17,7 @@ items:
     severity: blocker
     title: secret ไม่หลุด และทุก request ถูกบันทึก แม้ส่งพร้อมกันหลายตัว
     agent_instruction: >-
-      รัน Go test ทั้งหมดพร้อม race detector โดย test เปิด argon แบบเดียวกับที่ agent ใช้ ทั้งแบบเก็บประวัติในเครื่องและบน server
+      รัน Go test ทั้งหมดพร้อม race detector โดย test เปิด Argon แบบเดียวกับที่ agent ใช้ ทั้งแบบเก็บประวัติในเครื่องและบน server
       จับกรณี secret หลุดลงฐานข้อมูลหรือ output, request ที่ส่งไปแล้วแต่ไม่ถูกบันทึก, request ที่หลุดไปยัง host ของ environment อื่น
       และ data race ระหว่างการส่งกับการบันทึก ถ้ามี package ที่ไม่ถูกทดสอบแล้ว จำนวน test จะต่ำกว่าเกณฑ์
     require_exec: true
@@ -33,7 +33,7 @@ items:
   - key: builds
     stage: code
     severity: blocker
-    title: build argon ได้ทั้ง macOS และ Linux และไฟล์ดาวน์โหลดสมบูรณ์ทุกไฟล์
+    title: build Argon ได้ทั้ง macOS และ Linux และไฟล์ดาวน์โหลดสมบูรณ์ทุกไฟล์
     agent_instruction: >-
       รัน `make cli` ซึ่งตรวจ type ของหน้าเว็บ, build หน้าเว็บ และสร้างไฟล์ทั้ง 4 ระบบที่ install.sh กับ `argon update` ดาวน์โหลด
       จับโค้ดที่ build ได้เฉพาะเครื่องนี้, checksum ที่ไม่ตรง และไฟล์ที่ข้างในเป็นเวอร์ชันอื่น
@@ -51,7 +51,7 @@ items:
     severity: blocker
     title: เปิดหน้าเว็บได้ทุกหน้า แม้ประวัติมีทั้ง request ที่ผ่าน ไม่ผ่าน ไม่มีคำตอบ และถูกบล็อก
     agent_instruction: >-
-      ส่ง request ทุกแบบไปยัง API จำลอง แล้วเปิดทุกหน้าของ argon ที่ build แล้วใน Chrome หน้าเว็บไม่มี test อื่นนอกจากข้อนี้
+      ส่ง request ทุกแบบไปยัง API จำลอง แล้วเปิดทุกหน้าของ Argon ที่ build แล้วใน Chrome หน้าเว็บไม่มี test อื่นนอกจากข้อนี้
       จับหน้าที่ว่างหรือพังเมื่อเจอ request บางแบบ, error ใน browser และ HTML จาก API ที่กลายเป็นส่วนหนึ่งของหน้า
       ข้อนี้ไม่ได้ตัดสินว่าหน้าตาของเว็บถูกต้องหรือสวยงาม
     depends_on: [builds]
@@ -102,7 +102,7 @@ items:
   - key: vulnerabilities
     stage: security
     severity: blocker
-    title: argon และ image ที่รันอยู่ไม่มีช่องโหว่ระดับ Critical หรือ High ที่รู้จักแล้ว
+    title: Argon และ image ที่รันอยู่ไม่มีช่องโหว่ระดับ Critical หรือ High ที่รู้จักแล้ว
     agent_instruction: >-
       ใช้ Trivy สแกน dependency, Dockerfile และ image `argon:latest` ข้อนี้ต้องใช้ Docker
       base image ถูก pin ไว้ จึงไม่ได้ตัวแก้เองโดยอัตโนมัติ ถ้าเจอช่องโหว่ใน base image ให้รัน `make base` แล้วตามด้วย `make deploy`
@@ -123,9 +123,9 @@ items:
     severity: warning
     title: argon send ใช้เวลาเพิ่มจากตัว API เพียงเล็กน้อย
     agent_instruction: >-
-      วัดเวลาทั้ง process ของ argon ที่ส่ง GET ทั้งแบบเก็บประวัติในเครื่อง และบน server ที่จำลองให้ไกลเท่ากับอยู่บน tailnet
-      จับการต่อ connection หรือส่งไปกลับกับ server เพิ่มขึ้นหนึ่งครั้ง และงานที่ทำให้ argon เริ่มทำงานช้าลง
-      ถ้าไม่ผ่านตอนที่เครื่องกำลังทำงานหนัก ให้รันใหม่อีกครั้ง ส่วน `make bench` ใช้เทียบกับ argon เวอร์ชันเก่าได้
+      วัดเวลาทั้ง process ของ Argon ที่ส่ง GET ทั้งแบบเก็บประวัติในเครื่อง และบน server ที่จำลองให้ไกลเท่ากับอยู่บน tailnet
+      จับการต่อ connection หรือส่งไปกลับกับ server เพิ่มขึ้นหนึ่งครั้ง และงานที่ทำให้ Argon เริ่มทำงานช้าลง
+      ถ้าไม่ผ่านตอนที่เครื่องกำลังทำงานหนัก ให้รันใหม่อีกครั้ง ส่วน `make bench` ใช้เทียบกับ Argon เวอร์ชันเก่าได้
     require_exec: true
     command: node attest/checks.mjs speed
     watch_paths: [go.mod, go.sum, "cmd/**/*", "internal/**/*", attest/checks.mjs]
@@ -145,7 +145,7 @@ items:
     agent_instruction: >-
       ตรวจกับ server จริง โดยรันบนเครื่องที่ host server อยู่ จับโค้ดที่ commit แล้วแต่ยังไม่ได้ deploy,
       ไฟล์ดาวน์โหลดที่ install.sh จะไม่ยอมรับ, คนที่ปลอมเป็นคนอื่นได้, เว็บอื่นที่สั่งงานผ่าน browser ของผู้ใช้ได้
-      และ container หรือ port ที่เข้าถึง argon ได้โดยไม่ผ่าน Tailscale ถ้าอยู่บนเครื่องอื่นจะรันข้อนี้ไม่ได้
+      และ container หรือ port ที่เข้าถึง Argon ได้โดยไม่ผ่าน Tailscale ถ้าอยู่บนเครื่องอื่นจะรันข้อนี้ไม่ได้
       ให้บันทึกเป็น block ห้ามให้ผ่านเพียงเพราะ test ผ่าน
     depends_on: [builds]
     require_exec: true

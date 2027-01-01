@@ -178,7 +178,7 @@ export interface LiveWait {
   exchange: Exchange;
   /** How long the endpoint takes when all is well. */
   usual_ms?: number;
-  /** When argon gives up. */
+  /** When Argon gives up. */
   limit_ms?: number;
 }
 
@@ -371,7 +371,7 @@ export async function request(path: string, init: RequestInit = {}): Promise<Res
     response = await fetch(path, { ...init, headers: token ? { Authorization: `Bearer ${token}` } : {} });
   } catch (error) {
     if (init.signal?.aborted) throw error;
-    throw new ApiError(0, "argon is not answering");
+    throw new ApiError(0, "Argon is not answering");
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { error?: string } | null;

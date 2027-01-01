@@ -229,7 +229,7 @@ const toneOf = (row: Row) => tones[(row.open ?? row.rest!.at(-1)!).last.outcome]
 const textOf = (projects: LiveProject[]) => `These requests are not answered as expected yet:
 ${projects
   .filter((p) => p.open.length > 0)
-  .map((p) => `argon project "${p.name}":\n${p.open.map((o) => openForAgent(o.last)).join("\n")}${p.opened > p.open.length ? `\nand ${p.opened - p.open.length} more: argon list --failed` : ""}`)
+  .map((p) => `Argon project "${p.name}":\n${p.open.map((o) => openForAgent(o.last)).join("\n")}${p.opened > p.open.length ? `\nand ${p.opened - p.open.length} more: argon list --failed` : ""}`)
   .join("\n")}
 ${whatToDo}`;
 
@@ -453,7 +453,7 @@ function Turn({ row: { y, open, fixed }, x }: { row: Row; x: (at: number) => num
   );
 }
 
-/** A request that waits: how long it has, when it usually is answered, and when argon gives up. */
+/** A request that waits: how long it has, when it usually is answered, and when Argon gives up. */
 function Waiting({ slot: { wait, place, answer }, stood }: { slot: Slot; stood?: number }) {
   const { exchange: e, usual_ms: usual, limit_ms: limit } = wait;
   const until = answer ? e.created_at + answer.took_ms : stood;

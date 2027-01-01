@@ -20,11 +20,11 @@ import (
 	"time"
 )
 
-// BenchmarkSend measures what an agent waits for: a whole argon process, for
+// BenchmarkSend measures what an agent waits for: a whole Argon process, for
 // every type of request, against an API that answers at once. Run it with
 // `make bench`.
 //
-// ARGON_BENCH_BASE names an older argon to compare with. The two take turns, so
+// ARGON_BENCH_BASE names an older Argon to compare with. The two take turns, so
 // what else the machine does slows both alike.
 func BenchmarkSend(b *testing.B) {
 	bins := []benchBin{{"", buildArgon(b)}}
@@ -88,7 +88,7 @@ func BenchmarkSend(b *testing.B) {
 			}
 		})
 	}
-	// What the same costs without argon.
+	// What the same costs without Argon.
 	if curl, err := exec.LookPath("curl"); err == nil {
 		b.Run("curl/get", func(b *testing.B) {
 			var took []time.Duration
@@ -108,7 +108,7 @@ func BenchmarkSend(b *testing.B) {
 
 type benchBin struct{ prefix, path string }
 
-// buildArgon builds argon as it is released: the test binary would start slower.
+// buildArgon builds Argon as it is released: the test binary would start slower.
 func buildArgon(b *testing.B) string {
 	bin := filepath.Join(b.TempDir(), "argon")
 	if out, err := exec.Command("go", "build", "-trimpath", "-ldflags", "-s -w", "-o", bin, ".").CombinedOutput(); err != nil {
@@ -117,7 +117,7 @@ func buildArgon(b *testing.B) string {
 	return bin
 }
 
-// How far an argon server on a tailnet was from an agent when this was written:
+// How far an Argon server on a tailnet was from an agent when this was written:
 // DNS, TCP and TLS take several round trips, and the certificate is checked.
 const (
 	connecting = 38 * time.Millisecond
@@ -238,7 +238,7 @@ type benchCase struct {
 	stdin  string
 	files  map[string]string
 	before [][]string
-	wait   time.Duration // that was asked for, and is not argon's
+	wait   time.Duration // that was asked for, and is not Argon's
 }
 
 func benchCases(api benchTarget) []benchCase {

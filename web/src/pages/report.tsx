@@ -192,7 +192,7 @@ export function ReportPage({ project, week, lastAt }: { project: string; week: W
   const drawn = findings.map((f, i) => (place.drawings[i] ? f.draw(place.drawings[i].width) : undefined));
   const held = data.held.filter((h) => !todo.some((f) => f.resource === h.resource)).slice(0, 5);
   const against = (value: ReactNode) => (before.requests > 0 ? value : "no week before it");
-  const task = `Report of argon project "${project}", ${daysOf(week)}. This needs work:
+  const task = `Report of Argon project "${project}", ${daysOf(week)}. This needs work:
 ${todo.map((f, i) => `\n${i + 1}. ${f.title}\n${f.task}`).join("\n")}
 
 ${whatToDo}`;

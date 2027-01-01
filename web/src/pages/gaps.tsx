@@ -115,7 +115,7 @@ export function GapsPage({ project, sessions }: { project: string; sessions: num
               title={`Start with ${resourceName(first.resource)}: “${firstMissing(first)[0].toLowerCase()}”`}
               note={only ? `It has the most gaps: ${plural(first.requests, "request")}, and all were expected to work.` : "It has the most gaps."}
             />
-            <HandOver text={`About the API of argon project "${project}".\n${gapTask(gaps)}`} note={`${plural(total, "gap")} to try`} />
+            <HandOver text={`About the API of Argon project "${project}".\n${gapTask(gaps)}`} note={`${plural(total, "gap")} to try`} />
           </>
         ) : (
           <NothingToHandOver note={plural(data.reduce((sum, a) => sum + a.requests, 0), "request")} />

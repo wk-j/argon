@@ -82,7 +82,7 @@ func (p *parser) fail(format string, args ...any) {
 }
 
 func (p *parser) unsupported(what string) {
-	p.fail("%s is valid Hurl but argon does not support it", what)
+	p.fail("%s is valid Hurl but Argon does not support it", what)
 }
 
 func (p *parser) eof() bool             { return p.pos >= len(p.src) }
@@ -460,7 +460,7 @@ func (p *parser) options(e *Entry) {
 			user, password, _ := strings.Cut(value, ":")
 			e.BasicAuth = &KV{user, password}
 		case "compressed", "verbose", "very-verbose", "verbosity", "no-header":
-			// argon always accepts compression; the others shape Hurl's own output.
+			// Argon always accepts compression; the others shape Hurl's own output.
 		default:
 			p.pos = start
 			p.unsupported("option " + name)
@@ -956,7 +956,7 @@ func (p *parser) placeholder() *Expr {
 	p.space()
 	e := &Expr{Name: p.word()}
 	if e.Name == "getEnv" {
-		p.fail("use {{NAME}} instead of getEnv: argon already looks names up in the environment")
+		p.fail("use {{NAME}} instead of getEnv: Argon already looks names up in the environment")
 	}
 	if !varName.MatchString(e.Name) {
 		p.fail("expected a variable name after {{")

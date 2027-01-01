@@ -1,5 +1,5 @@
 // Package hurl reads, evaluates and writes the Hurl file format
-// (https://hurl.dev). argon sends the requests itself; this package never
+// (https://hurl.dev). Argon sends the requests itself; this package never
 // touches the network. A construct it does not support is an error with a line
 // number, never something silently skipped.
 package hurl
@@ -46,7 +46,7 @@ type Part struct {
 	Data        []byte
 }
 
-// Options are the [Options] argon understands.
+// Options are the [Options] Argon understands.
 type Options struct {
 	Variables     []Variable
 	Location      bool

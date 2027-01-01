@@ -1,4 +1,4 @@
-// Package config reads a project's argon.toml and argon's own settings.
+// Package config reads a project's argon.toml and Argon's own settings.
 package config
 
 import (
@@ -160,7 +160,7 @@ func urlKey(u *url.URL) string {
 	return net.JoinHostPort(strings.ToLower(u.Hostname()), port)
 }
 
-// Settings are argon's own limits, from config.toml in its data directory.
+// Settings are Argon's own limits, from config.toml in its data directory.
 type Settings struct {
 	KeepDays  int `toml:"keep_days"`
 	MaxBodyMB int `toml:"max_body_mb"`
@@ -202,7 +202,7 @@ func LoadSettings(dataDir string) (Settings, error) {
 	return s, nil
 }
 
-// Server says where the history is kept: at the URL of an argon server, or on
+// Server says where the history is kept: at the URL of an Argon server, or on
 // this machine when it is empty. ARGON_SERVER wins over argon connect.
 func Server(dataDir string) (string, error) {
 	if v := os.Getenv("ARGON_SERVER"); v != "" {

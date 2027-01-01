@@ -1,9 +1,9 @@
-# argon
+# Argon
 
-A REST client that coding agents drive and you watch. Agents send every request from the command line; argon
+A REST client that coding agents drive and you watch. Agents send every request from the command line; Argon
 records each request and response, and shows them live in your browser.
 
-![A session in argon as one line: what broke leaves it and comes back when it is fixed, and what is still open runs down to the button that hands it to the agent](docs/ui/story.webp)
+![A session in Argon as one line: what broke leaves it and comes back when it is fixed, and what is still open runs down to the button that hands it to the agent](docs/ui/story.webp)
 
 ## Set up a machine
 
@@ -55,10 +55,10 @@ argon export --session "order validation" > checks.hurl
   the agent seeing the values: `ta run -s API_TOKEN -- argon send ... --bearer API_TOKEN`.
 - **Nothing asks for confirmation.** A request to production is sent at once. What limits it: a host belongs to
   one environment, and the agent must name the environment when there are several.
-- **If the server cannot be reached, argon sends nothing,** because the request would not be recorded.
-- **Hurl** files are read by argon itself. XPath, certificate queries and some options are not supported; argon
+- **If the server cannot be reached, Argon sends nothing,** because the request would not be recorded.
+- **Hurl** files are read by Argon itself. XPath, certificate queries and some options are not supported; Argon
   says so, with the line, before it sends anything.
-- Only requests sent through argon are recorded. Deny `curl` in your agent's permissions if that matters.
+- Only requests sent through Argon are recorded. Deny `curl` in your agent's permissions if that matters.
 
 ## Run the server
 

@@ -36,7 +36,7 @@ export function App() {
             <p>It changes each time argon serve starts, and this tab does not have the current one.</p>
           </Notice>
         ) : (
-          <Notice title="You cannot use this argon">
+          <Notice title="You cannot use this Argon">
             <p>It answered: {denied.message}.</p>
           </Notice>
         )}
@@ -129,7 +129,7 @@ function Page({ place, pending, query, onQuery, connection }: PageProps) {
   return (
     <Cast names={cast}>
       <Shell
-        brand={<Brand to="/" name="argon" icon={<img src="/icon.svg" alt="" width="20" height="20" />} />}
+        brand={<Brand to="/" name="Argon" icon={<img src="/icon.svg" alt="" width="20" height="20" />} />}
         status={
           // Its dot says whether this page is told of new requests.
           <LiveStatus to="/live" state={connection} current={route.page === "live"} title="The requests of all projects, as they happen">

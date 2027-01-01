@@ -27,7 +27,7 @@ for target in darwin_amd64 darwin_arm64 linux_amd64 linux_arm64; do
 done
 failed=
 for job in $jobs; do wait "$job" || failed=1; done
-[ -z "$failed" ] || { echo "could not build every system's argon" >&2; exit 1; }
+[ -z "$failed" ] || { echo "could not build every system's Argon" >&2; exit 1; }
 (cd "$out" && $sum argon_*.tar.gz >checksums.txt)
 echo "$version" >"$out/version.txt"
-echo "built argon $version in $out"
+echo "built Argon $version in $out"

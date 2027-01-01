@@ -21,36 +21,36 @@ var skillStub []byte
 //go:embed skill/guide.md
 var skillGuide string
 
-// skillMark is in every skill file argon wrote, so it never touches others.
+// skillMark is in every skill file Argon wrote, so it never touches others.
 var skillMark = []byte(`Installed by "argon skill setup"`)
 
-const skillUsage = `Set up agents such as Claude Code and Codex to use argon.
+const skillUsage = `Set up agents such as Claude Code and Codex to use Argon.
 
 This installs a skill into each agent. It only tells the agent to run
-"argon skill show", which prints the guide, so updating argon updates what
+"argon skill show", which prints the guide, so updating Argon updates what
 agents see. All the subcommands are safe to run again.
 
 Usage:
   argon skill [command] [flags]
 
 Commands:
-  status  Report whether argon's skill is installed
-  setup   Install argon's skill into the agents found, or named with --agent
-  remove  Remove argon's skill from agents
-  show    Print the guide that argon's skill gives agents
+  status  Report whether Argon's skill is installed
+  setup   Install Argon's skill into the agents found, or named with --agent
+  remove  Remove Argon's skill from agents
+  show    Print the guide that Argon's skill gives agents
 
 Options:
   --agent AGENT  use only AGENT: claude, codex, opencode, pi or omp (repeatable; setup and remove)
   --project      use the current repository instead of your account
   --dry-run      report what would change without changing anything (setup and remove)
-  --force        replace a skill named argon that argon did not install (setup)
+  --force        replace a skill named argon that Argon did not install (setup)
   --json         print the result as JSON
 
 Status is one of: current, outdated, missing, foreign (a skill of the same name
-that argon did not install) or unreadable.
+that Argon did not install) or unreadable.
 `
 
-// skillAgent is a coding agent argon can set up. Several read the same
+// skillAgent is a coding agent Argon can set up. Several read the same
 // directory, which is then written once.
 type skillAgent struct {
 	id, name string
@@ -313,7 +313,7 @@ func (a *app) skillChange(place skillPlace, setup bool, names []string, dryRun, 
 		fmt.Fprintf(a.out, "%s  %s  (%s)\n", c.Status, place.short(c.Path), strings.Join(c.Agents, ", "))
 	}
 	if code != exitOK {
-		fmt.Fprintln(a.err, "argon: a skill named argon that argon did not install was left alone; --force replaces it")
+		fmt.Fprintln(a.err, "argon: a skill named argon that Argon did not install was left alone; --force replaces it")
 	}
 	return code, nil
 }

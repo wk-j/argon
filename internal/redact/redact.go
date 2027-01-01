@@ -1,4 +1,4 @@
-// Package redact removes secret values from everything argon stores or prints.
+// Package redact removes secret values from everything Argon stores or prints.
 package redact
 
 import (

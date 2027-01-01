@@ -76,7 +76,7 @@ func (a *app) serve(ctx context.Context, args []string) (int, error) {
 	}
 	page := *tailnet
 	if o.Tailnet {
-		fmt.Fprintf(a.err, "argon: %s, listening on %s\nargon: only Tailscale Serve may reach this port, since argon believes the user it names\n", o.URLs[0], ln.Addr())
+		fmt.Fprintf(a.err, "argon: %s, listening on %s\nargon: only Tailscale Serve may reach this port, since Argon believes the user it names\n", o.URLs[0], ln.Addr())
 	} else {
 		raw := make([]byte, 32)
 		rand.Read(raw)

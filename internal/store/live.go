@@ -32,7 +32,7 @@ type LiveMark struct {
 type LiveWait struct {
 	Exchange *Exchange `json:"exchange"`
 	UsualMS  int64     `json:"usual_ms,omitempty"` // how long the endpoint takes when all is well
-	LimitMS  int64     `json:"limit_ms,omitempty"` // when argon gives up
+	LimitMS  int64     `json:"limit_ms,omitempty"` // when Argon gives up
 }
 
 // LiveOpen is a question that is not answered as expected.

@@ -328,7 +328,7 @@ func (r *Runner) build(e *hurl.Entry) (*message, error) {
 	for _, h := range headers {
 		switch strings.ToLower(h[0]) {
 		case "host", "transfer-encoding", "connection":
-			return nil, fmt.Errorf("argon sets the %s header itself", h[0])
+			return nil, fmt.Errorf("Argon sets the %s header itself", h[0])
 		case "content-length", "accept-encoding":
 			continue // computed, and always gzip, whatever the file says
 		}
@@ -530,7 +530,7 @@ func (r *Runner) send(ctx context.Context, m *message, timeout time.Duration, in
 		var wrapped *url.Error
 		switch {
 		case ctx.Err() != nil:
-			res.state, res.err = "interrupted", "argon was stopped before the response arrived"
+			res.state, res.err = "interrupted", "Argon was stopped before the response arrived"
 		case errors.Is(err, context.DeadlineExceeded), context.Cause(sendCtx) == context.DeadlineExceeded:
 			res.err = fmt.Sprintf("no complete response within %s", timeout)
 		case errors.As(err, &wrapped):
@@ -579,7 +579,7 @@ func (r *Runner) send(ctx context.Context, m *message, timeout time.Duration, in
 	}
 	if enc := resp.Header.Get("Content-Encoding"); enc != "" && !strings.EqualFold(enc, "identity") {
 		// Unreadable here, so secrets in it could not be found.
-		res.body = []byte(fmt.Sprintf("[argon did not keep this body: it is %s-encoded, which was not asked for]", enc))
+		res.body = []byte(fmt.Sprintf("[Argon did not keep this body: it is %s-encoded, which was not asked for]", enc))
 	}
 	if err != nil {
 		return fail(err)

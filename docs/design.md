@@ -1,12 +1,12 @@
-# argon design
+# Argon design
 
-argon is a REST client that coding agents drive. The agent sends every request from the command line; argon
+Argon is a REST client that coding agents drive. The agent sends every request from the command line; Argon
 records each request and response in SQLite; a person watches, searches and compares them in a browser. The record is
 kept on a server that all of the person's machines share, or on one machine.
 
 ## Goals
 
-- Every request sent through argon is recorded, including ones that time out, fail or are blocked.
+- Every request sent through Argon is recorded, including ones that time out, fail or are blocked.
 - The person can see what was sent, what came back and why the agent sent it, live.
 - Secret values never reach the database, the browser or the agent's output.
 - Requests and their checks can be kept as [Hurl](https://hurl.dev) files.
@@ -15,7 +15,7 @@ kept on a server that all of the person's machines share, or on one machine.
 
 - Composing or sending requests from the browser. There is no Send button.
 - Asking a person to approve requests. Agents send without waiting, production included.
-- Capturing traffic argon did not send (it is not a proxy).
+- Capturing traffic Argon did not send (it is not a proxy).
 - Containing a hostile agent. See [Threat model](#threat-model).
 - Sending requests from the server. They leave from the machine the agent works on.
 - WebSocket and gRPC.
@@ -26,7 +26,7 @@ One Go program is the CLI, the server and the page, a React app embedded in it.
 
 ```mermaid
 flowchart LR
-  A[Coding agent] -->|argon send, run, replay| C[argon CLI]
+  A[Coding agent] -->|argon send, run, replay| C[Argon CLI]
   C -->|2. send| S[API]
   S -->|3. response| C
   C -->|1. begin, 4. finish, redacted| T[Tailscale Serve]
@@ -56,28 +56,28 @@ its own machine instead, and `argon serve` shows that one. The runner does not k
 
 1. Read `argon.toml`, resolve `{{names}}`, and build the final request.
 2. Record the exchange, redacted, before sending it. If that fails, for example because the server cannot be reached,
-   nothing is sent. argon already connects to the API meanwhile, but writes nothing to the connection.
+   nothing is sent. Argon already connects to the API meanwhile, but writes nothing to the connection.
 3. If the host does not belong to the environment, mark it `blocked` and stop.
 4. Send, and read the response.
 5. Run captures and checks on the real response, redact it, and record the result. When a server does not take it after
-   four tries, argon tells the agent that the request was sent and which status came back, so it is not sent twice.
+   four tries, Argon tells the agent that the request was sent and which status came back, so it is not sent twice.
 6. Print the redacted result.
 
-States: `sending`, then `done`, `failed` (DNS, TLS, timeout) or `interrupted` (argon stopped); or `blocked`. A request
-whose argon was killed is marked `interrupted` once the time it was allowed has passed, or at once when its process
+States: `sending`, then `done`, `failed` (DNS, TLS, timeout) or `interrupted` (Argon stopped); or `blocked`. A request
+whose Argon was killed is marked `interrupted` once the time it was allowed has passed, or at once when its process
 was on the same machine as the database. A late result still counts.
 
-`--location` follows redirects; without it a redirect is just a response, as in Hurl and curl. argon follows them
+`--location` follows redirects; without it a redirect is just a response, as in Hurl and curl. Argon follows them
 itself: each hop is an exchange of its own, linked to the one before, and passes the host rule again.
 Credentials are dropped when the origin changes.
 
 ### Speed
 
 An agent waits for every `argon send`, so it should take little longer than the API itself. `make bench` measures whole
-argon processes for every type of request: with the history on this machine, on a server next to it, and on a server as
+Argon processes for every type of request: with the history on this machine, on a server next to it, and on a server as
 far away as one on a tailnet.
 
-- On a tailnet nearly all of the time is the network: about 40 ms to connect to the argon server, and 10 ms for each
+- On a tailnet nearly all of the time is the network: about 40 ms to connect to the Argon server, and 10 ms for each
   request to it. A send takes two, to begin and to finish; what it prints it knows already.
 - Connecting to the API and recording the request happen at the same time. The time that the connection then waits
   counts neither as the API's nor for `--timeout`. One that waited for more than a second is made anew, since the API may
@@ -92,7 +92,7 @@ One request is one Hurl entry everywhere. `argon send` builds an entry from its 
 from files, and each exchange stores its entry as Hurl text, which `replay` sends again and `export` prints. So
 `--expect` and `--capture` use Hurl's own syntax.
 
-argon reads the format but does not run the `hurl` program, because each request, retry and redirect must be
+Argon reads the format but does not run the `hurl` program, because each request, retry and redirect must be
 recorded and checked against the host rule before it is sent.
 
 - The comment above an entry is its reason, shown to the person like `--why`.
@@ -115,7 +115,7 @@ recorded and checked against the host rule before it is sent.
 - Exit status: 0 every check passed (a 4xx or 5xx is still 0 unless a check rejects it), 1 a check failed,
   2 wrong usage or configuration, or the history could not be written, 3 no response, 4 blocked.
 - `argon skill` has the commands and flags of `rex skill`. It installs a stub that sends the agent to
-  `argon skill show`, so updating argon updates what agents are told.
+  `argon skill show`, so updating Argon updates what agents are told.
 
 ## Project configuration
 
@@ -136,7 +136,7 @@ vars = { base = "https://api.shop.example" }
 
 - A request may go only to the hosts of its environment. `--env` is required when there are several, so
   production is never the default by accident.
-- A host may appear in one environment only; argon rejects the file otherwise.
+- A host may appear in one environment only; Argon rejects the file otherwise.
 - A host without a port means ports 80 and 443.
 
 ## Data
@@ -170,9 +170,9 @@ so a secret on the edge is not left in half. A secret in any other field is not 
 under `redact`.
 
 `ta run` from [tantalum](https://github.com/wk-j/tantalum) supplies the environment variables. It redacts only what
-a command prints, not files it writes, which is why argon redacts for itself.
+a command prints, not files it writes, which is why Argon redacts for itself.
 
-A request that held a secret typed as text keeps only the mark, so it cannot be replayed; argon says so.
+A request that held a secret typed as text keeps only the mark, so it cannot be replayed; Argon says so.
 
 Captured values must outlive one command. They are kept for 24 hours in `captures.json`, mode 0600, on the machine that
 captured them. They are never sent to the server.
@@ -202,7 +202,7 @@ right page to be open.
 - **Compare**: every try of the same request, and what changed between two of them.
 - **Live**: each project that sent something in the last hour, as a line that runs to now. What passed is a bead on it. A
   request that waits climbs away from the line, faster at first, and beside it are how long it has waited, how long this
-  endpoint usually takes (the median of the last 50 that passed) and when argon gives up. What is not answered as expected
+  endpoint usually takes (the median of the last 50 that passed) and when Argon gives up. What is not answered as expected
   hangs below the line until it is, also when it broke before the page was opened, and runs to the button that hands it to
   the agent. Questions not asked for an hour are left to the pages of their project. One that is answered within two
   seconds has no words of its own: they would only make the page restless. For the same reason what is said stands still,
@@ -211,7 +211,7 @@ right page to be open.
 
 ### Questions
 
-That something is fixed can only be said when argon knows which requests ask the same. `store/question.go` decides it
+That something is fixed can only be said when Argon knows which requests ask the same. `store/question.go` decides it
 when it is asked for: the same endpoint and environment, and either the same reason, or the same request with the same
 checks, or a replay. The URL alone would not do: `GET /me` is asked with a token and without one, and one passing says
 nothing about the other. A question is open when its last try did not pass, in whichever session that was. When a try
@@ -220,7 +220,7 @@ passes only because its check was changed, the page says so instead of "Fixed".
 ### Report
 
 The other pages show what happened; the report says what of it matters. It covers seven days and compares them with the
-seven before. argon has no AI, so each finding is a fixed rule over the requests (`store/report.go`), carries a link to
+seven before. Argon has no AI, so each finding is a fixed rule over the requests (`store/report.go`), carries a link to
 the requests that prove it, and claims no more than they show. The server returns the facts, the page words them.
 
 - **Breaks again**: a question that broke, was fixed, and broke again. When the server called itself something else by
@@ -244,11 +244,11 @@ knows who asks. Each gap is a button that copies the task to try it.
 
 ### Components
 
-The page is made with [Helium](https://github.com/wk-j/helium), a library of components that began as part of argon. It
+The page is made with [Helium](https://github.com/wk-j/helium), a library of components that began as part of Argon. It
 has the top bar, lists, buttons, menus, creatures, lines, surfaces, themes and fonts. Its
 [gallery](https://wk-j.github.io/helium/) shows each one with its code, so look there first.
 
-argon uses Helium as it is packed in `web/vendor`, so a build needs nothing from elsewhere. To take a newer one, in
+Argon uses Helium as it is packed in `web/vendor`, so a build needs nothing from elsewhere. To take a newer one, in
 Helium and then here:
 
 ```sh
@@ -259,7 +259,7 @@ cd ../argon/web && npm install ./vendor/wk-j-helium-0.1.0.tgz
 `web/src` has four layers, and each imports only from those before it:
 
 1. `lib/`: data, words and measures, without any markup.
-2. `components/`: what only argon needs, such as how a check or a hidden secret is shown. A component knows no page, and
+2. `components/`: what only Argon needs, such as how a check or a hidden secret is shown. A component knows no page, and
    gets all it shows from its props.
 3. `pages/`: one file for each page, and more where a part of it is large. A page never imports another page.
 4. `shell/`: what stays while pages change: what is in the top bar, the sessions at the side, and the menus.
@@ -270,7 +270,7 @@ What belongs to Helium has names that begin with `he-`, as do the variables for 
 `--he-well`. The outcome is an attribute, `data-tone` (`pass`, `fail`, `quiet`, `blocked`, `running`), that sets
 `--he-text`, `--he-bg` and `--he-line` for all that is in it, so no component lists the outcomes.
 
-These are argon's own:
+These are Argon's own:
 
 | For | Components |
 | --- | --- |
@@ -295,14 +295,14 @@ projects.
 
 Each resource of a project has a creature, so it is found in any list without reading. Its face shows how the resource
 did: awake, upset when the answer was wrong, asleep when there was none, looking up while it is waited for, looking away
-when argon did not send the request. The status or the result always stands beside it in words. A project keeps its
+when Argon did not send the request. The status or the result always stands beside it in words. A project keeps its
 creatures as long as it keeps its requests; the ninth resource and later ones come in other colours.
 
 Every line and shape says something: how long a coil is, how many requests passed; how many beads are on a line, how
 often it was tried; how tall a mark on the timeline is, how long the answer took. Each page has one large button, and the
 lines lead to it.
 
-The fonts are Bai Jamjuree Taper and M PLUS Code Taper. They come with Helium and are served by argon itself. Their
+The fonts are Bai Jamjuree Taper and M PLUS Code Taper. They come with Helium and are served by Argon itself. Their
 figures have equal widths, since a running timer would shake without them.
 
 The style is H in [ui/](ui/) with the sheet of J, the chosen rows of M, and less text: the page says each thing once,
@@ -335,7 +335,7 @@ finding.
 ## Who may use a server
 
 **On a tailnet** (`argon serve --tailnet URL`) Tailscale Serve is the only way in. It names the person behind each
-request in `Tailscale-User-Login`, and `--users` limits which people may use argon. Any other container or port that
+request in `Tailscale-User-Login`, and `--users` limits which people may use Argon. Any other container or port that
 reached the server could claim to be anyone, so none may.
 
 **On one machine** `argon serve` listens on loopback only, and each run has a new 256-bit token, carried in the URL
@@ -364,17 +364,17 @@ Does **not** protect against:
 - A wrong request to the right host. Nothing asks before a `DELETE` in production.
 - A hostile agent. It runs as the same user, so it can call `curl`, edit `argon.toml`, read the captures file, or call
   the server's API as that person.
-- Someone with access to the server's host, who can read its database. It holds API data, though not the secrets argon
+- Someone with access to the server's host, who can read its database. It holds API data, though not the secrets Argon
   recognised.
 
-The skill tells agents to use argon for all HTTP calls. Denying `curl` and `wget` in the agent's own permission
-rules makes that firmer; argon cannot enforce it.
+The skill tells agents to use Argon for all HTTP calls. Denying `curl` and `wget` in the agent's own permission
+rules makes that firmer; Argon cannot enforce it.
 
 ## Decisions
 
 | Decision | Alternative | Reason |
 |---|---|---|
-| argon sends HTTP itself | Run the `hurl` program | Each request, retry and redirect is recorded and checked before it is sent |
+| Argon sends HTTP itself | Run the `hurl` program | Each request, retry and redirect is recorded and checked before it is sent |
 | Hurl as the format | A format of our own | Readable in git, already has checks and captures, other tools can run it |
 | No approval step | Approve writes to production | The person wants agents to work without waiting |
 | CLI | MCP server | Any agent with a shell can use it, and it composes with `ta run` |
@@ -382,4 +382,4 @@ rules makes that firmer; argon cannot enforce it.
 | Refuse to send when the server is down | Record locally, send later | One order of events and one set of IDs; the user can choose `argon connect local` |
 | SQLite outside the repository | Files in each project | Search, parallel writers, live reading; cannot be committed by accident |
 | Go without cgo | Rust | One image builds the program for every platform |
-| Connect to the argon server for each command | A process in the background that keeps the connection | It saves 45 ms when requests follow each other at once, but only 17 ms after a pause of a second, as agents make |
+| Connect to the Argon server for each command | A process in the background that keeps the connection | It saves 45 ms when requests follow each other at once, but only 17 ms after a pause of a second, as agents make |

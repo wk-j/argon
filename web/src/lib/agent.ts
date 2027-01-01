@@ -3,7 +3,7 @@ import { target } from "./format";
 import { verdictText } from "./verdict";
 
 export const forAgent = (e: Exchange) =>
-  `Look at argon request #${e.id}, ${e.method} ${target(e.url)}: "${e.why}". Run: argon show ${e.id}`;
+  `Look at Argon request #${e.id}, ${e.method} ${target(e.url)}: "${e.why}". Run: argon show ${e.id}`;
 
 const quoted = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
 
@@ -11,7 +11,7 @@ const quoted = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
 export function listForAgent(about: { project: string; session?: string; endpoint?: Endpoint; failed: boolean }) {
   const { project, session, endpoint, failed } = about;
   const what = `${failed ? "failed requests" : "requests"}${endpoint ? ` to ${endpoint.method} ${endpoint.route}` : ""}`;
-  const where = `${session ? `session "${session}" of ` : ""}argon project "${project}"`;
+  const where = `${session ? `session "${session}" of ` : ""}Argon project "${project}"`;
   const flags = [session && `--session ${quoted(session)}`, failed && "--failed", endpoint && `--text ${quoted(endpoint.route.split("{id}")[0]!)}`];
   return `Look at the ${what} in ${where}. Run in that project: ${["argon list", ...flags].filter(Boolean).join(" ")}`;
 }

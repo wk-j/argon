@@ -6,7 +6,7 @@ export function noAnswer(e: Exchange) {
   const error = e.error ?? "";
   const within = /within (\d+)\s?s/.exec(error);
   if (within) return `no answer in ${within[1]} s`;
-  if (e.state === "interrupted") return "argon was stopped";
+  if (e.state === "interrupted") return "Argon was stopped";
   if (error.includes("connection refused")) return "connection refused";
   if (error.includes("no such host")) return "host not found";
   return "no answer";

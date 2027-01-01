@@ -131,11 +131,11 @@ func (s *server) guard(next http.Handler) http.Handler {
 		case s.Tailnet:
 			user := caller(r)
 			if user == "" {
-				fail(w, http.StatusForbidden, "open argon through Tailscale, from a device that belongs to a person")
+				fail(w, http.StatusForbidden, "open Argon through Tailscale, from a device that belongs to a person")
 				return
 			}
 			if len(s.Users) > 0 && !slices.Contains(s.Users, user) {
-				fail(w, http.StatusForbidden, user+" may not use this argon")
+				fail(w, http.StatusForbidden, user+" may not use this Argon")
 				return
 			}
 		case api:
@@ -166,7 +166,7 @@ func (s *server) info(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) install(w http.ResponseWriter, r *http.Request) {
 	if s.CLI == nil {
-		fail(w, http.StatusNotFound, "this argon does not offer the CLI")
+		fail(w, http.StatusNotFound, "this Argon does not offer the CLI")
 		return
 	}
 	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
@@ -176,7 +176,7 @@ func (s *server) install(w http.ResponseWriter, r *http.Request) {
 func (s *server) download(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("file")
 	if s.CLI == nil {
-		fail(w, http.StatusNotFound, "this argon does not offer the CLI")
+		fail(w, http.StatusNotFound, "this Argon does not offer the CLI")
 		return
 	}
 	if info, err := fs.Stat(s.CLI, name); err != nil || !info.Mode().IsRegular() {
@@ -205,7 +205,7 @@ func record(w http.ResponseWriter, r *http.Request, v any) bool {
 	case errors.As(err, &large):
 		fail(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("a request or response may take at most %d MB to record; lower max_body_mb", maxRecord>>20))
 	case err != nil:
-		fail(w, http.StatusBadRequest, "the body is not the JSON argon sends")
+		fail(w, http.StatusBadRequest, "the body is not the JSON Argon sends")
 	}
 	return err == nil
 }
@@ -245,7 +245,7 @@ func (s *server) finish(w http.ResponseWriter, r *http.Request) {
 		reply(w, nil, err)
 		return
 	}
-	ex.Hurl = "" // as large as the body that was sent, and argon only just made it
+	ex.Hurl = "" // as large as the body that was sent, and Argon only just made it
 	reply(w, ex, nil)
 }
 
@@ -260,7 +260,7 @@ func (s *server) page(w http.ResponseWriter, r *http.Request) {
 		name = "index.html"
 	}
 	if _, err := fs.Stat(s.Files, name); err != nil {
-		http.Error(w, "the web UI is not built into this argon; run `make`", http.StatusNotFound)
+		http.Error(w, "the web UI is not built into this Argon; run `make`", http.StatusNotFound)
 		return
 	}
 	if strings.HasPrefix(name, "assets/") { // their names change with what is in them

@@ -13,7 +13,7 @@ export BUILDX_NO_DEFAULT_ATTESTATIONS := 1
 help: ## Show this help
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  %-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-build: web ## Build argon for this machine
+build: web ## Build Argon for this machine
 	go build -o argon ./cmd/argon
 
 web: web/dist/index.html ## Build the web UI, if it changed

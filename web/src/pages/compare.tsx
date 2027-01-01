@@ -42,7 +42,7 @@ export function ComparePage({ a, b }: { a: number; b: number }) {
             {broke && <Pill tone="fail">Broke</Pill>}
           </span>
         }
-        actions={<CopyForAgent text={`Compare argon requests #${a} and #${b}. Run: argon diff ${a} ${b}`} />}
+        actions={<CopyForAgent text={`Compare Argon requests #${a} and #${b}. Run: argon diff ${a} ${b}`} />}
       >
         <Why>{data.b.why}</Why>
       </Lead>

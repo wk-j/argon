@@ -26,7 +26,7 @@ const maxArchive = 200 << 20
 
 var versionName = regexp.MustCompile(`^[0-9A-Za-z.+-]{1,64}$`)
 
-// update makes this argon the version its server has, newer or older: the two
+// update makes this Argon the version its server has, newer or older: the two
 // then speak the same API.
 func (a *app) update(ctx context.Context, args []string) (int, error) {
 	f := newFlags("update")
@@ -45,7 +45,7 @@ func (a *app) update(ctx context.Context, args []string) (int, error) {
 		return 0, err
 	}
 	if server == "" {
-		return 0, errors.New("updates come from an argon server, and none is connected; see argon connect")
+		return 0, errors.New("updates come from an Argon server, and none is connected; see argon connect")
 	}
 	data, err := download(ctx, server+"/cli/version.txt", 1<<10)
 	if err != nil {
@@ -56,11 +56,11 @@ func (a *app) update(ctx context.Context, args []string) (int, error) {
 		return 0, fmt.Errorf("%s did not answer with a version", server)
 	}
 	if latest == version && !*force {
-		fmt.Fprintf(a.out, "argon %s is up to date with %s\n", version, server)
+		fmt.Fprintf(a.out, "Argon %s is up to date with %s\n", version, server)
 		return exitOK, nil
 	}
 	if *check {
-		fmt.Fprintf(a.out, "%s has argon %s; you have %s. Run: argon update\n", server, latest, version)
+		fmt.Fprintf(a.out, "%s has Argon %s; you have %s. Run: argon update\n", server, latest, version)
 		return exitOK, nil
 	}
 
@@ -129,9 +129,9 @@ func verify(sums []byte, name string, data []byte) error {
 	return fmt.Errorf("checksums.txt has no entry for %s; nothing was changed", name)
 }
 
-// install replaces target with the argon in the archive. The new file is
+// install replaces target with the Argon in the archive. The new file is
 // started once before it takes over, and the swap is a rename, so target is
-// always a working argon.
+// always a working Argon.
 func install(archive []byte, target string) error {
 	gz, err := gzip.NewReader(bytes.NewReader(archive))
 	if err != nil {
@@ -141,7 +141,7 @@ func install(archive []byte, target string) error {
 	for {
 		h, err := files.Next()
 		if err == io.EOF {
-			return errors.New("the archive holds no argon; nothing was changed")
+			return errors.New("the archive holds no Argon; nothing was changed")
 		}
 		if err != nil {
 			return err
@@ -160,7 +160,7 @@ func install(archive []byte, target string) error {
 		return err
 	}
 	if out, err := exec.Command(tmp.Name(), "version").CombinedOutput(); err != nil {
-		return fmt.Errorf("the new argon does not start, so the old one was kept: %w %s", err, out)
+		return fmt.Errorf("the new Argon does not start, so the old one was kept: %w %s", err, out)
 	}
 	return os.Rename(tmp.Name(), target)
 }

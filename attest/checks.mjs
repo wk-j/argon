@@ -43,7 +43,7 @@ const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 /** What checksums.txt says of each archive. */
 const sumsOf = (text) => new Map(text.trim().split("\n").map((line) => line.split(/\s+/).reverse()));
 
-/** Unpacks the argon for this machine. */
+/** Unpacks the Argon for this machine. */
 function unpack(archive) {
   const dir = mkdtempSync(join(temp, "argon-"));
   run("tar", ["-xzf", archive, "-C", dir]);
@@ -52,7 +52,7 @@ function unpack(archive) {
 
 const archiveName = `argon_${process.platform}_${process.arch === "x64" ? "amd64" : process.arch}.tar.gz`;
 
-/** Builds argon as it is released. */
+/** Builds Argon as it is released. */
 function release() {
   run("make", ["cli"]);
   return { version: readFileSync(join(root, "dist/version.txt"), "utf8").trim(), bin: unpack(join(root, "dist", archiveName)) };
@@ -98,7 +98,7 @@ async function builds() {
 /** How many requests the history holds to the endpoint whose list is scrolled. */
 const many = 320;
 
-/** Starts argon with a history in which something of every kind happened. */
+/** Starts Argon with a history in which something of every kind happened. */
 async function seeded() {
   let fixed = false;
   const api = createServer((request, response) => {
@@ -323,7 +323,7 @@ async function nothingPrivate() {
   });
 }
 
-/** Known vulnerabilities, in what argon is made of and in the image that runs. */
+/** Known vulnerabilities, in what Argon is made of and in the image that runs. */
 function vulnerabilities() {
   const scan = (...args) => JSON.parse(run("trivy", [...args, "--quiet", "--skip-version-check", "--format", "sarif"])).runs;
   const source = scan("fs", ".", "--scanners", "vuln,misconfig", "--skip-dirs", "web/node_modules", "--skip-dirs", "dist");

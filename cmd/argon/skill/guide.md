@@ -1,4 +1,4 @@
-# argon
+# Argon
 
 `argon` sends HTTP requests and records each one with its response. The user follows your work in a
 browser, so say clearly what each request is for.
@@ -15,9 +15,9 @@ browser, so say clearly what each request is for.
    in the environment, for example through `ta run -s API_TOKEN -- argon send ...`.
 6. Use the environment the user named. If there are several and they named none, ask; never guess production.
    Requests that change data are sent at once, with no confirmation.
-7. If argon blocks a host (exit 4), do not add it to `argon.toml` yourself. Ask the user.
-8. Never run `argon serve` or `argon connect`, and never call the argon server's API. Where the history is kept
-   is the user's choice. If argon says its server cannot be reached, nothing was sent: tell the user.
+7. If Argon blocks a host (exit 4), do not add it to `argon.toml` yourself. Ask the user.
+8. Never run `argon serve` or `argon connect`, and never call the Argon server's API. Where the history is kept
+   is the user's choice. If Argon says its server cannot be reached, nothing was sent: tell the user.
 
 ## Sending
 
@@ -51,7 +51,7 @@ one passes, it is shown as still open.
 ## Hurl files
 
 `argon run checks.hurl` runs a [Hurl](https://hurl.dev) file. The comment above each request is its reason.
-`argon export --session "order validation" > checks.hurl` turns a session into one. When argon says something is
+`argon export --session "order validation" > checks.hurl` turns a session into one. When Argon says something is
 valid Hurl but not supported, rewrite that line; do not switch to another tool without telling the user.
 
 ## Project setup

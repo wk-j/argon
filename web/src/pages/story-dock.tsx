@@ -47,7 +47,7 @@ export function Dock({ project, session, used, total, open, fixed, x, laneX }: D
     return `M${from} -26V${y - curve}Q${from} ${y} ${from + curve} ${y}H${to}`;
   };
 
-  const text = `These requests of argon project "${project}"${session ? `, session "${session.title}",` : ""} are not answered as expected yet:
+  const text = `These requests of Argon project "${project}"${session ? `, session "${session.title}",` : ""} are not answered as expected yet:
 ${open.map(({ item: { latest, exchange } }) => openForAgent(latest ?? exchange)).join("\n")}
 ${whatToDo}`;
 

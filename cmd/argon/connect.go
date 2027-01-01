@@ -60,7 +60,7 @@ func (a *app) connect(_ context.Context, args []string) (int, error) {
 }
 
 func (a *app) printConnected(server string, info *remote.Info) {
-	fmt.Fprintf(a.out, "the history is kept on %s (argon %s)", server, info.Version)
+	fmt.Fprintf(a.out, "the history is kept on %s (Argon %s)", server, info.Version)
 	if info.User != "" {
 		fmt.Fprintf(a.out, ", as %s", info.User)
 	}
