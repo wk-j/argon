@@ -325,19 +325,18 @@ func TestHostsAreLimitedToTheEnvironment(t *testing.T) {
 }
 
 func TestRedirectsDropCredentialsForAnotherHost(t *testing.T) {
-	var second http.Header
-	var method string
-	b := serve(t, func(w http.ResponseWriter, r *http.Request) { second, method = r.Header, r.Method })
+	var second atomic.Pointer[http.Request]
+	b := serve(t, func(w http.ResponseWriter, r *http.Request) { second.Store(r) })
 	a := serve(t, func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, b.URL, 302) })
 	p := devProject(t, a.URL, b.URL)
 	p.env = []string{"API_TOKEN=secret-token-1"}
 	args := []string{"send", "POST", a.URL, "--why", "follow", "--bearer", "API_TOKEN", "--header", "X-Custom: {{API_TOKEN}}", "--header", "X-Plain: 1", "--body", "{}"}
-	if p.argon(0, append(args, "--expect", "302")...); second != nil {
+	if p.argon(0, append(args, "--expect", "302")...); second.Load() != nil {
 		t.Fatal("followed without --location")
 	}
 	p.argon(0, append(args, "--location", "--expect", "200")...)
-	if method != "GET" || second.Get("Authorization") != "" || second.Get("X-Custom") != "" || second.Get("X-Plain") != "1" {
-		t.Errorf("second request: %s %v", method, second)
+	if r := second.Load(); r == nil || r.Method != "GET" || r.Header.Get("Authorization") != "" || r.Header.Get("X-Custom") != "" || r.Header.Get("X-Plain") != "1" {
+		t.Errorf("second request: %+v", r)
 	}
 }
 
