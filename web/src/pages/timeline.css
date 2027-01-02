@@ -1,5 +1,7 @@
 @layer pages {
   .timeline { display: flex; flex-direction: column; padding: 10px 24px 0; }
+  .only-endpoint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-bottom: 14px; }
+  .only-endpoint > h2 { flex: 1; font-size: 15px; overflow-wrap: anywhere; }
   .clock { position: relative; flex: none; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
   .clock[data-held] { cursor: grabbing; }
   .clock > svg { position: absolute; top: 0; left: 0; }
@@ -36,6 +38,8 @@
   .coming .why { display: block; overflow: hidden; color: var(--color-text-primary); text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 800px) {
     .timeline { padding-inline: 14px; }
+    .only-endpoint { justify-content: space-between; }
+    .only-endpoint > h2 { flex-basis: 100%; order: 1; }
     .clock li { grid-template-columns: 24px minmax(0, 1fr); gap: 7px; padding: 0 8px 0 0; font-size: 13.5px; }
     .clock li > small { display: none; }
     .steps { grid-template-columns: auto auto minmax(0, 1fr); gap: 10px 14px; }

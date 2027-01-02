@@ -327,7 +327,7 @@ func (s *server) story(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) timeline(w http.ResponseWriter, r *http.Request) {
 	if f := filter(r.URL.Query()); scoped(w, f) {
-		timeline, err := s.Store.Timeline(f.Project, f.SessionID)
+		timeline, err := s.Store.Timeline(f.Project, f.SessionID, f.Method, f.Route)
 		reply(w, timeline, err)
 	}
 }

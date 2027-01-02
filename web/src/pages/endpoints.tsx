@@ -91,6 +91,8 @@ function Requests({ scope, endpoint, counts }: RequestsProps) {
           />
         )}
         {!!endpoint?.last_failed_at && endpoint.passed_since > 0 && <span title={`Last failed ${dateTime(endpoint.last_failed_at)}`}>{count(endpoint.passed_since)} passed since</span>}
+        {/* What was searched for is only ever shown as a list. */}
+        {endpoint && !scope.query && <ArrowLink to={`?${new URLSearchParams({ view: "timeline", endpoint: nameOf(endpoint) })}`}>Timeline</ArrowLink>}
         <CopyForAgent text={listForAgent({ project: scope.project, session: scope.session?.title, endpoint, failed: chosen === "failed" })} />
       </header>
       <Steps key={chosen} scope={scope} endpoint={endpoint} outcome={chosen} />

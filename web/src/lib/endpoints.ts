@@ -9,6 +9,12 @@ export interface Counts extends Tally {
 /** Names an endpoint in the page's URL and in the filter. */
 export const nameOf = (e: Endpoint) => `${e.method} ${e.route}`;
 
+/** The part of a query that says which endpoint it is about, from the name of one. */
+export function endpointOf(name: string) {
+  const end = name.indexOf(" ");
+  return { method: name.slice(0, end), route: name.slice(end + 1) };
+}
+
 /** What went wrong, worst first. */
 export const problems = [
   ["failed", "Failed"],

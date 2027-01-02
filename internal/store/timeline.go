@@ -74,9 +74,11 @@ const (
 
 var severity = map[string]int{"passed": 1, "sending": 2, "blocked": 3, "no_response": 4, "failed": 5}
 
-// Timeline covers one session, or the whole project when session is 0.
-func (s *Store) Timeline(project string, session int64) (*Timeline, error) {
-	all, err := s.attempts("s.project = ?", project)
+// Timeline covers one session, or the whole project when session is 0. With a
+// method and a route, as Route gives it, it covers only that endpoint.
+func (s *Store) Timeline(project string, session int64, method, route string) (*Timeline, error) {
+	where, args := Filter{Project: project, Method: method, Route: route}.where()
+	all, err := s.attempts(where, args...)
 	if err != nil {
 		return nil, err
 	}

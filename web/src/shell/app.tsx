@@ -115,7 +115,7 @@ function Page({ place, pending, query, onQuery, connection }: PageProps) {
     const about = open ? [open] : own;
     const key = `${open?.id ?? project} ${query}`;
     if (view === "story") content = <StoryPage key={key} project={project} session={open} used={usedBy(about)} />;
-    else if (view === "timeline") content = <TimelinePage key={key} project={project} session={open} />;
+    else if (view === "timeline") content = <TimelinePage key={`${key} ${place.search}`} project={project} session={open} />;
     else if (view === "report") content = <ReportPage key={`${key} ${week.until}`} project={project} week={week} lastAt={Math.max(...own.map((s) => s.last_at))} />;
     else if (view === "gaps") content = <GapsPage key={key} project={project} sessions={own.length} />;
     else content = <EndpointsPage key={key} project={project} session={open} envs={[...new Set(about.flatMap((s) => s.envs))]} query={query} />;

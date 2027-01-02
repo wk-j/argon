@@ -226,6 +226,7 @@ async function pages() {
   const all = {
     "Story ของ session": ["/session/1", "products can be searched"],
     "Timeline ของ session": ["/session/1?view=timeline", "Failure 1 of 4"],
+    "Timeline ของ endpoint เดียว": ["/session/1?view=timeline&endpoint=POST%20%2Fv1%2Forders", "Failure 1 of 1"],
     "Endpoints ของ session": ["/session/1?view=endpoints", "/v1/orders/{id}"],
     "รายการ request ของ endpoint เดียว": ["/session/1?endpoint=GET%20%2Fv1%2Forders%2F%7Bid%7D", `Order ${many} can be read`],
     "หน้าโปรเจกต์": ["/project/shop", "products can be searched"],

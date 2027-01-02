@@ -2,9 +2,10 @@ import { ArrowLink, Button, Caption, Face, Foot, IconButton, Notice, Press, Said
 import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { Proof } from "../components/body";
 import { QuestionHead } from "../components/question-head";
-import { RequestLine, Why } from "../components/text";
+import { RequestLine, Safe, Why } from "../components/text";
 import { Verdict } from "../components/verdict";
 import type { Cell, Outcome, Session, Stretch, TimelineData, Trouble } from "../lib/api";
+import { endpointOf } from "../lib/endpoints";
 import { count, date, duration, minute, plural, resourceName, sameDay, span, time, tones } from "../lib/format";
 import { scopeOf } from "../lib/history";
 import { ask, useApi, useExchange, useMeasure, useSearch } from "../lib/hooks";
@@ -56,10 +57,12 @@ function timeAt({ stretches }: TimelineData, column: number) {
   return s.from + Math.min(1, Math.max(0, (column - s.column) / s.columns)) * (s.to - s.from);
 }
 
-/** Every resource on one clock. What broke together stands in one column. */
+/** Every resource on one clock, or only one endpoint. What broke together stands in one column. */
 export function TimelinePage({ project, session }: { project: string; session?: Session }) {
-  const { data, error } = useApi<TimelineData>(`/api/timeline?${new URLSearchParams(scopeOf(project, session))}`);
-  const at = Number(useSearch().get("at")); // a request that went wrong, when a link leads to it
+  const search = useSearch();
+  const endpoint = search.get("endpoint");
+  const { data, error } = useApi<TimelineData>(`/api/timeline?${new URLSearchParams({ ...scopeOf(project, session), ...(endpoint && endpointOf(endpoint)) })}`);
+  const at = Number(search.get("at")); // a request that went wrong, when a link leads to it
   const [point, setPoint] = useState<Point | undefined>(() => startOf(data, at));
   const [unfolded, setUnfolded] = useState(false);
   const [box, width] = useMeasure((e: HTMLDivElement) => e.clientWidth, 0, [!data]);
@@ -94,7 +97,8 @@ export function TimelinePage({ project, session }: { project: string; session?: 
   }, [next, previous]);
 
   if (!data) return <Notice title={error.message} />;
-  if (data.rows.length === 0 || !point) return <Notice title="No requests here" />;
+  const everything = endpoint && <ArrowLink to="?view=timeline" back>All resources</ArrowLink>;
+  if (data.rows.length === 0 || !point) return <Notice title={endpoint ? "No requests to this endpoint here" : "No requests here"}>{everything}</Notice>;
   const rows = data.rows.length > mostRows + 1 && !unfolded ? data.rows.slice(0, Math.max(mostRows, point.row + 1)) : data.rows;
   const left = width < 640 ? 118 : 232;
   const pitch = (width - left) / data.columns;
@@ -165,6 +169,17 @@ export function TimelinePage({ project, session }: { project: string; session?: 
 
   return (
     <div className="timeline bleed">
+      {endpoint && (
+        <header className="only-endpoint">
+          {everything}
+          <h2>
+            <code>
+              <Safe text={endpoint} />
+            </code>
+          </h2>
+          <ArrowLink to={`?${new URLSearchParams({ endpoint })}`}>Its requests</ArrowLink>
+        </header>
+      )}
       {/* biome-ignore lint: the arrow keys do what a click does */}
       <div className="clock" ref={box} style={{ height: bottom + foot }} data-held={held && ""} onClick={choose} onPointerDown={grab} onPointerMove={pull} onPointerUp={letGo} onPointerCancel={letGo}>
         <ul style={{ top: head, width: left }}>

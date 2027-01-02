@@ -181,7 +181,7 @@ func TestTimeline(t *testing.T) {
 		get("a", 500, 8*time.Hour), get("b", 0, 30*time.Second), get("c", 200, 0),
 		get("d", 500, 5*time.Minute), // much later than the others
 	})
-	line, err := s.Timeline("p", 0)
+	line, err := s.Timeline("p", 0, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,10 +205,44 @@ func TestTimeline(t *testing.T) {
 	if len(line.Troubles) != 4 || line.Rows[line.Troubles[2].Row].Resource != "/b" {
 		t.Errorf("troubles %+v", line.Troubles)
 	}
-	if line, err := s.Timeline("p", 99); err != nil || len(line.Rows) != 0 {
+	if line, err := s.Timeline("p", 99, "", ""); err != nil || len(line.Rows) != 0 {
 		t.Errorf("an empty session: %+v %v", line, err)
 	}
-	if line, err := history(t, []sent{get("a", 200, 0)}).Timeline("p", 0); err != nil || line.Stretches[0].Columns != line.Columns {
+	if line, err := history(t, []sent{get("a", 200, 0)}).Timeline("p", 0, "", ""); err != nil || line.Stretches[0].Columns != line.Columns {
 		t.Errorf("one request: %+v %v", line.Stretches[0], err)
+	}
+}
+
+func TestTimelineOfAnEndpoint(t *testing.T) {
+	s := history(t, []sent{
+		{why: "list", method: "GET", url: "http://x/orders", status: 500, failed: true},
+		{why: "read", method: "GET", url: "http://x/orders/1", status: 200},
+		{why: "remove", method: "DELETE", url: "http://x/orders/1", status: 500, failed: true},
+		{why: "read", method: "GET", url: "http://x/orders/2?full=1", status: 500, failed: true, after: 8 * time.Hour},
+		{session: "other", why: "read", method: "GET", url: "http://x/orders/3", status: 200},
+		{project: "q", session: "elsewhere", why: "read", method: "GET", url: "http://x/orders/4", status: 500, failed: true},
+	})
+	line, err := s.Timeline("p", 0, "GET", "/orders/{id}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(line.Rows) != 1 || line.Rows[0].Total != 3 || line.Rows[0].Failed != 1 {
+		t.Fatalf("only the three that read an order: %d rows, the first %+v", len(line.Rows), line.Rows[0])
+	}
+	if len(line.Troubles) != 1 || line.Troubles[0].ID != 4 || line.Troubles[0].Row != 0 {
+		t.Errorf("troubles %+v", line.Troubles)
+	}
+	read, err := s.Exchange(2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line.Stretches[0].From != read.CreatedAt {
+		t.Errorf("the clock must start with the endpoint's first request: %+v", line.Stretches[0])
+	}
+	if line, err := s.Timeline("p", read.SessionID, "GET", "/orders/{id}"); err != nil || len(line.Rows) != 1 || line.Rows[0].Total != 2 {
+		t.Errorf("of one session: %+v %v", line, err)
+	}
+	if line, err := s.Timeline("p", 0, "PUT", "/orders/{id}"); err != nil || len(line.Rows) != 0 {
+		t.Errorf("an endpoint without requests: %+v %v", line, err)
 	}
 }

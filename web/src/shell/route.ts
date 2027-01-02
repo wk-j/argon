@@ -35,8 +35,8 @@ export const views = [
 
 export function viewOf(search: string, ofProject: boolean): (typeof views)[number][0] | "gaps" {
   const about = new URLSearchParams(search);
-  if (about.has("endpoint") || about.has("result")) return "endpoints";
-  const asked = about.get("view");
+  // An endpoint is shown as its requests, unless the address names another view of it.
+  const asked = about.get("view") ?? (about.has("endpoint") || about.has("result") ? "endpoints" : undefined);
   if (asked === "gaps" && ofProject) return asked;
   return views.find(([key]) => key === asked && (key !== "report" || ofProject))?.[0] ?? "story";
 }
